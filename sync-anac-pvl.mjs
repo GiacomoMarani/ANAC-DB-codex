@@ -72,6 +72,14 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 const PVL_API = "https://pubblicitalegale.anticorruzione.it/api/v0/avvisi";
 const PAGE_SIZE = 100;
 
+// Da dic 2026 la PVL API richiede dataPubblicazioneStart/End (formato dd/MM/yyyy).
+// Finestra: avvisi pubblicati negli ultimi 365 giorni.
+function fmtPVLDate(d) {
+  return String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
+}
+const PUB_END = fmtPVLDate(new Date());
+const PUB_START = fmtPVLDate(new Date(Date.now() - 365 * 24 * 3600 * 1000));
+
 // -- CLI args --
 
 const args = process.argv.slice(2);
@@ -199,7 +207,8 @@ function mapToSupabase(rec) {
 
 async function fetchPVLPage(page, retries) {
   if (retries === undefined) retries = 3;
-  let url = PVL_API + "?page=" + page + "&size=" + PAGE_SIZE + "&codiceScheda=4&sortField=dataPubblicazione&sortDirection=desc";
+  let url = PVL_API + "?page=" + page + "&size=" + PAGE_SIZE + "&codiceScheda=4&sortField=dataPubblicazione&sortDirection=desc"
+    + "&dataPubblicazioneStart=" + encodeURIComponent(PUB_START) + "&dataPubblicazioneEnd=" + encodeURIComponent(PUB_END);
   if (SEARCH_QUERY) {
     url += "&keywords=" + encodeURIComponent(SEARCH_QUERY);
   }
