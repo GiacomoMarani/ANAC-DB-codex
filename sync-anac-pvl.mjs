@@ -176,12 +176,13 @@ const NATURA_MAP = {
 };
 
 function mapToSupabase(rec) {
+  // slice(0, 10): tiene solo YYYY-MM-DD (alcuni avvisi hanno "2026-12-14-03:00")
   const dataPub = rec.dataPubblicazione
-    ? rec.dataPubblicazione.split("T")[0]
+    ? rec.dataPubblicazione.slice(0, 10)
     : null;
 
   const dataScad = rec.dataScadenza
-    ? rec.dataScadenza.split("T")[0]
+    ? rec.dataScadenza.slice(0, 10)
     : null;
 
   const luogo = rec.luogo ? trunc(rec.luogo, 95) : null;
