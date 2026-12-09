@@ -181,6 +181,9 @@ export async function fetchIntlFromDB(
     }
   }
 
+  // Escludi bandi già scaduti (altrimenti vengono scartati dopo la paginazione)
+  query = query.or(`scadenza.is.null,scadenza.gte.${new Date().toISOString().slice(0, 10)}`)
+
   // Pagination & ordering
   const from = page * PAGE_SIZE
   const to = from + PAGE_SIZE - 1

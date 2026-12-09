@@ -173,6 +173,8 @@ export interface TedFetchParams {
   scadenza?: string
   pubblicazione?: string
   tipo?:     string
+  /** Prefisso CPV numerico (es. "45", "4521") */
+  cpv?:      string
   onlyIT?:   boolean
   /** Filtro paese ISO-2 (IT, FR, DE, etc.) — sovrascrive onlyIT se specificato */
   country?:  string
@@ -182,7 +184,7 @@ export async function fetchTED(
   params: TedFetchParams,
   apiKey: string,
 ): Promise<SourceResult> {
-  const { q, page = 0, pageSize = 10, importo, scadenza, pubblicazione, tipo, onlyIT = true, country } = params
+  const { q, page = 0, pageSize = 10, importo, scadenza, pubblicazione, tipo, cpv, onlyIT = true, country } = params
 
   // Mappa codice ISO-2 → ISO alpha-3 per TED Expert Query
   const ISO2_TO_ISO3: Record<string, string> = {
@@ -233,6 +235,10 @@ export async function fetchTED(
   const publicationCutoff = pubblicazione ? getPublicationCutoff(pubblicazione) : null
   if (publicationCutoff) {
     clauses.push(`publication-date>=${formatTedDate(publicationCutoff)}`)
+  }
+
+  if (cpv && /^\d{2,8}$/.test(cpv)) {
+    clauses.push(`classification-cpv=${cpv}*`)
   }
 
   const importoRange = importo ? IMPORTO_TO_TED[importo] : null

@@ -16,6 +16,11 @@ import { Resend } from "resend"
 
 const ADMIN_EMAIL = process.env.LEAD_NOTIFY_EMAIL || "ing.giacomo.marani@gmail.com"
 
+/** I campi arrivano da un form pubblico: vanno escapati prima di finire nell'HTML dell'email */
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]!))
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
@@ -58,19 +63,19 @@ export async function POST(request: NextRequest) {
               <table style="width: 100%; border-collapse: collapse;">
                 <tr style="border-bottom: 1px solid #eee;">
                   <td style="padding: 8px 0; font-weight: 600; color: #666; width: 120px;">Nome</td>
-                  <td style="padding: 8px 0;">${leadData.nome || "—"}</td>
+                  <td style="padding: 8px 0;">${escapeHtml(leadData.nome || "—")}</td>
                 </tr>
                 <tr style="border-bottom: 1px solid #eee;">
                   <td style="padding: 8px 0; font-weight: 600; color: #666;">Cognome</td>
-                  <td style="padding: 8px 0;">${leadData.cognome || "—"}</td>
+                  <td style="padding: 8px 0;">${escapeHtml(leadData.cognome || "—")}</td>
                 </tr>
                 <tr style="border-bottom: 1px solid #eee;">
                   <td style="padding: 8px 0; font-weight: 600; color: #666;">Email</td>
-                  <td style="padding: 8px 0;"><a href="mailto:${leadData.email}">${leadData.email}</a></td>
+                  <td style="padding: 8px 0;"><a href="mailto:${escapeHtml(leadData.email)}">${escapeHtml(leadData.email)}</a></td>
                 </tr>
                 <tr style="border-bottom: 1px solid #eee;">
                   <td style="padding: 8px 0; font-weight: 600; color: #666;">Gara ID</td>
-                  <td style="padding: 8px 0;">${leadData.tender_id || "—"}</td>
+                  <td style="padding: 8px 0;">${escapeHtml(leadData.tender_id || "—")}</td>
                 </tr>
                 <tr>
                   <td style="padding: 8px 0; font-weight: 600; color: #666;">Data</td>

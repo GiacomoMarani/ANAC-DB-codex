@@ -24,10 +24,13 @@ import type { ProfilingResponse } from "@/lib/utils/piva"
  */
 export async function POST(req: Request) {
   try {
-    const body = await req.json()
+    const body = await req.json().catch(() => null)
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Richiesta non valida: body JSON atteso" }, { status: 400 })
+    }
     // Unified search: accept `query` field (auto-detect P.IVA vs name)
     // Backward compatibility: also accept `partita_iva` and `ragione_sociale`
-    const rawQuery = (body.query || body.partita_iva || "") as string
+    const rawQuery = String(body.query ?? body.partita_iva ?? "")
     const rawRagioneSociale = body.ragione_sociale as string | undefined
     // ANAC live data passed from frontend relay (dataset AGGIUDICATARI_NO_ACCORDO_QUADRO)
     const anacData = (body.anacData || null) as Array<Record<string, unknown>> | null
@@ -39,9 +42,14 @@ export async function POST(req: Request) {
     let rawPiva: string | undefined = undefined
     let ragioneSociale: string | undefined = rawRagioneSociale
 
+    // Codice Fiscale persona fisica (16 caratteri): va trattato come identificativo, non come nome
+    const isCodiceFiscale = /^[A-Z]{6}\d{2}[A-Z]\d{2}[A-Z]\d{3}[A-Z]$/i.test(cleanedQuery)
+
     if (isNumericQuery) {
       // Strip "IT" prefix if present
       rawPiva = cleanedQuery.replace(/^IT/i, "")
+    } else if (isCodiceFiscale) {
+      rawPiva = cleanedQuery.toUpperCase()
     } else if (rawQuery.trim().length >= 3) {
       ragioneSociale = ragioneSociale || rawQuery.trim()
     } else if (rawRagioneSociale && rawRagioneSociale.trim().length >= 3) {
@@ -333,11 +341,11 @@ export async function POST(req: Request) {
     const hasRealData = aggiudicatariData.length > 0
 
     let dataSource: "local" | "scp_mit" | "ted" | "merged" = "local"
-    if (localData.length > 0 && scpData.length === 0 && tedAwards.length === 0) {
+    if (combinedLocalRecords.length > 0 && scpData.length === 0 && tedAwards.length === 0) {
       dataSource = "local"
-    } else if (scpData.length > 0 && localData.length === 0 && tedAwards.length === 0) {
+    } else if (scpData.length > 0 && combinedLocalRecords.length === 0 && tedAwards.length === 0) {
       dataSource = "scp_mit"
-    } else if (tedAwards.length > 0 && localData.length === 0 && scpData.length === 0) {
+    } else if (tedAwards.length > 0 && combinedLocalRecords.length === 0 && scpData.length === 0) {
       dataSource = "ted"
     } else if (hasRealData) {
       dataSource = "merged"

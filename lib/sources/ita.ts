@@ -57,6 +57,8 @@ export interface ItaFetchParams {
   source?:   string
   /** Filtro paese ISO (IT, FR, EU, US, etc.) — ignorato da ITA (solo IT), usato da INTL e TED */
   country?:  string
+  /** Prefisso CPV numerico (es. "45", "4521") — applicato solo dalla query DB */
+  cpv?:      string
 }
 
 function getPublicationCutoff(value: string): Date | null {
@@ -375,7 +377,7 @@ export async function fetchItaFromDB(
     return null // Missing env vars
   }
 
-  const { q, page = 0, importo, scadenza, pubblicazione, source } = params
+  const { q, page = 0, importo, scadenza, pubblicazione, source, cpv } = params
   const PAGE_SIZE = 10
 
   // Build query
@@ -421,6 +423,16 @@ export async function fetchItaFromDB(
     }
   }
 
+  // Escludi gare già scadute (altrimenti vengono scartate dopo la paginazione → pagine vuote/corte)
+  const todayStart = `${new Date().toISOString().slice(0, 10)}T00:00:00Z`
+  query = query.or(`data_scadenza.is.null,data_scadenza.gte.${todayStart}`)
+
+  // CPV: codice_cpv è una lista "90481000-2, 45000000-7" → prefisso su uno qualsiasi dei codici
+  if (cpv && /^\d{2,8}$/.test(cpv)) {
+    // Il secondo pattern contiene una virgola: va quotato per la sintassi or() di PostgREST
+    query = query.or(`codice_cpv.like.${cpv}%,codice_cpv.like."%, ${cpv}%"`)
+  }
+
   // Pagination & ordering
   const from = page * PAGE_SIZE
   const to = from + PAGE_SIZE - 1
@@ -437,7 +449,7 @@ export async function fetchItaFromDB(
   }
 
   // If table is empty, fall back to API
-  if (!data || (data.length === 0 && page === 0 && !source && !q)) {
+  if (!data || (data.length === 0 && page === 0 && !source && !q && !cpv)) {
     return null
   }
 

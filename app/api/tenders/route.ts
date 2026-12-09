@@ -116,12 +116,29 @@ function isPublishedSince(value: string | null, cutoff: Date, now = new Date()):
   return !Number.isNaN(publishedAt) && publishedAt >= cutoff.getTime() && publishedAt <= now.getTime()
 }
 
+/** Codici CPV a 8 cifre presenti nel campo (ITA: "90481000-2, 45000000-7", TED: "45453000"). */
+function extractCpvCodes(value: string | null): string[] {
+  return (value ?? "").match(/\d{8}/g) ?? []
+}
+
+/** "45000000-7" → "45", "45210000" → "4521": prefisso significativo per il match gerarchico. */
+function normalizeCpvPrefix(value: string): string {
+  const digits = value.replace(/[^0-9]/g, "").slice(0, 8)
+  const trimmed = digits.replace(/0+$/, "")
+  return trimmed.length >= 2 ? trimmed : digits.slice(0, 2)
+}
+
 async function resolveSource(
   key: SourceKey,
-  commonParams: Parameters<typeof fetchIta>[0],
+  commonParams: Parameters<typeof fetchIta>[0] & { cpv?: string },
   tedKey: string,
 ): Promise<SourceResult> {
   try {
+    // Le fonti INTL non hanno codici CPV (solo settori testuali): con filtro CPV non possono matchare
+    if (commonParams.cpv && (key === "intl" || INTL_SOURCE_REVERSE[key] !== undefined)) {
+      return { items: [], total: 0, source: key }
+    }
+
     if (key === "ted") {
       return await fetchTED({ ...commonParams, country: commonParams.country }, tedKey)
     }
@@ -136,6 +153,7 @@ async function resolveSource(
         scadenza:      commonParams.scadenza,
         pubblicazione: commonParams.pubblicazione,
         country:       commonParams.country,
+        cpv:           commonParams.cpv,
       })
       if (dbResult) return dbResult
 
@@ -206,13 +224,14 @@ async function resolveSource(
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams
 
-  const page     = parseInt(sp.get("p") ?? "0")
+  const page     = Math.max(0, parseInt(sp.get("p") ?? "0", 10) || 0)
   const q        = sp.get("q") ?? undefined
   const tipo     = sp.get("tipo") ?? undefined
   const importo  = sp.get("importo") ?? undefined
   const scadenza = sp.get("scadenza") ?? undefined
   const pubblicazione = sp.get("pubblicazione") ?? undefined
-  const cpv      = sp.get("cpv") ?? undefined
+  const cpvRaw   = sp.get("cpv")?.trim()
+  const cpv      = cpvRaw && /\d{2}/.test(cpvRaw) ? normalizeCpvPrefix(cpvRaw) : undefined
   const country  = sp.get("country") ?? undefined
 
   // Multi-valore: ?source=ted&source=ita
@@ -223,7 +242,7 @@ export async function GET(request: NextRequest) {
 
   const tedKey = process.env.TED_API_KEY ?? ""
 
-  const commonParams = { q, page, importo, scadenza, tipo, pubblicazione, country }
+  const commonParams = { q, page, importo, scadenza, tipo, pubblicazione, country, cpv }
 
   // Fan-out parallelo su tutte le fonti richieste
   const results = await Promise.all(
@@ -244,16 +263,20 @@ export async function GET(request: NextRequest) {
     return true
   })
 
+  // I filtri sono applicati lato fonte (DB / TED query). I post-filtri qui sotto sono
+  // solo una rete di sicurezza per i fallback API: il totale viene ridotto degli
+  // elementi scartati, mai sostituito con il conteggio della singola pagina
+  // (altrimenti la paginazione si "chiude" a 1-2 pagine).
+  const beforePostFilter = allItems.length
+
   // Rimuovi gare con scadenza già passata
-  const now = new Date().toISOString()
+  const today = new Date().toISOString().slice(0, 10)
   allItems = allItems.filter(item => {
     if (!item.data_scadenza) return true          // senza scadenza → tieni
-    return item.data_scadenza >= now.slice(0, 10) // confronto YYYY-MM-DD
+    return item.data_scadenza >= today            // confronto YYYY-MM-DD
   })
 
   // Filtra per scadenza massima (giorni dalla scadenza)
-  // Solo INTL applica questo filtro server-side; per TED/ITA/ItaFromDB
-  // applichiamo il filtro qui come post-filter
   if (scadenza) {
     const maxDays = parseInt(scadenza, 10)
     if (Number.isFinite(maxDays) && maxDays > 0) {
@@ -264,25 +287,25 @@ export async function GET(request: NextRequest) {
         if (!item.data_scadenza) return true // senza scadenza → tieni
         return item.data_scadenza <= cutoffStr
       })
-      totalItems = allItems.length
     }
   }
 
   const publicationCutoff = pubblicazione ? getPublicationCutoff(pubblicazione) : null
   if (publicationCutoff) {
     allItems = allItems.filter(item => isPublishedSince(item.data_pubblicazione, publicationCutoff))
-    totalItems = allItems.length
   }
 
-  // Filtro CPV — solo per codice, prefix-match (ITA/TED non supportano filtro server-side)
+  // Filtro CPV — prefix-match su uno qualsiasi dei codici a 8 cifre dell'elemento
   if (cpv) {
-    const cpvDigits = cpv.replace(/[^0-9]/g, "")
     allItems = allItems.filter(item => {
-      const code = (item.descrizione_cpv ?? "").replace(/[^0-9]/g, "")
-      return code.startsWith(cpvDigits)
+      const codes = extractCpvCodes(item.descrizione_cpv)
+      // ANAC espone solo la descrizione testuale del CPV: già filtrata lato DB
+      if (codes.length === 0) return item.sources === "anac"
+      return codes.some(code => code.startsWith(cpv))
     })
-    totalItems = allItems.length
   }
+
+  totalItems = Math.max(allItems.length, totalItems - (beforePostFilter - allItems.length))
 
   // Ordinamento: prima bandi con scadenza (dalla più vicina), poi quelli senza
   allItems.sort((a, b) => {

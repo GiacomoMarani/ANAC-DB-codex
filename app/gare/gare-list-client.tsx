@@ -1228,7 +1228,7 @@ function TenderCard({ tender, aiEnabled }: { tender: TenderItem; aiEnabled: bool
             {lotti.length > 2 && ` +${lotti.length - 2}`}
           </span>
         ) : (
-          <span className="font-mono text-xs">CIG: {cigCode}</span>
+          <span className="font-mono text-xs">{tender.sources === "ted" ? "N. TED" : ["intl", "boamp", "contracts_finder", "grants_gov", "ec_funding"].includes(tender.sources) ? "Rif." : "CIG"}: {cigCode}</span>
         )}
         {tender.provincia && (
           <span className="flex items-center gap-1">

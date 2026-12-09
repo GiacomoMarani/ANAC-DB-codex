@@ -17,7 +17,8 @@ import { isActiveTender } from "@/lib/utils/tenderLogic"
 export async function POST(req: Request) {
   try {
     const body = await req.json()
-    const { cpv_codes, provincia, limit = 20 } = body
+    const { cpv_codes, provincia } = body
+    const limit = Math.min(Math.max(parseInt(String(body.limit ?? 20), 10) || 20, 1), 100)
 
     if (!cpv_codes || !Array.isArray(cpv_codes) || cpv_codes.length === 0) {
       return NextResponse.json(

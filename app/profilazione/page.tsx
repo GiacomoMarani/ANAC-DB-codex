@@ -308,7 +308,8 @@ function MatchCard({
   onCpvClick: (cpvCode: string) => void
   highlightedCpv: string | null
 }) {
-  const isExpired = tender.data_scadenza && new Date(tender.data_scadenza) < new Date()
+  // Confronto su data (YYYY-MM-DD): una gara che scade oggi non è ancora scaduta
+  const isExpired = !!tender.data_scadenza && tender.data_scadenza.slice(0, 10) < new Date().toISOString().slice(0, 10)
 
   return (
     <div
@@ -405,7 +406,8 @@ function TenderDetailSheet({
 
   if (!tender) return null
 
-  const isExpired = tender.data_scadenza && new Date(tender.data_scadenza) < new Date()
+  // Confronto su data (YYYY-MM-DD): una gara che scade oggi non è ancora scaduta
+  const isExpired = !!tender.data_scadenza && tender.data_scadenza.slice(0, 10) < new Date().toISOString().slice(0, 10)
   const anacUrl = buildAnacCigUrl(tender.cig)
   const gareSearchUrl = `/gare?q=${encodeURIComponent(tender.oggetto_gara?.slice(0, 80) || tender.cig)}`
 
@@ -677,7 +679,8 @@ export default function ProfilazionePage() {
       }
 
       setProfile(data.profile)
-      if (!anacSource && data.profile) setAnacSource("cached")
+      // anacData (locale) e non lo state anacSource: lo state letto qui sarebbe quello stale della closure
+      if (!anacData && data.profile) setAnacSource("cached")
 
       // Store historical tenders if returned
       if (data.recent_tenders && Array.isArray(data.recent_tenders)) {

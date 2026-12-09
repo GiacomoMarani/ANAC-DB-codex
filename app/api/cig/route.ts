@@ -72,7 +72,7 @@ export async function GET(request: NextRequest) {
   const non_scadute = searchParams.get("non_scadute") || ""
   const scadenza = searchParams.get("scadenza") || ""
   const pubblicazione = searchParams.get("pubblicazione") || ""
-  const page = Number(searchParams.get("page")) || 1
+  const page = Math.max(1, Math.floor(Number(searchParams.get("page"))) || 1)
   const pageSize = 20
   const offset = (page - 1) * pageSize
 
@@ -105,14 +105,16 @@ export async function GET(request: NextRequest) {
   if (q) {
     const trimmed = q.trim()
     // Detect CIG code (10 alphanumeric characters) → exact match for instant lookup
-    if (/^[A-Z0-9]{10}$/i.test(trimmed)) {
+    // Un CIG contiene sempre almeno una cifra: evita di trattare parole di 10 lettere ("carburante") come CIG
+    if (/^(?=.*\d)[A-Z0-9]{10}$/i.test(trimmed)) {
       query = query.ilike("cig", `%${trimmed.toUpperCase()}%`)
     } else {
       // AND logic: every word must match at least one field
       // Now also searches denominazione_amministrazione_appaltante (stazione appaltante)
-      const words = trimmed.split(/\s+/).filter(Boolean)
+      // Punteggiatura → spazio (non rimossa): "l'aquila" → "l aquila", non "laquila". "*" è un wildcard PostgREST.
+      const words = trimmed.replace(/[,()"'\\%*]/g, " ").split(/\s+/).filter(Boolean)
       for (const word of words) {
-        const cleanWord = word.replace(/[,()"'\\%]/g, "").trim()
+        const cleanWord = word.trim()
         if (!cleanWord) continue
         const term = `%${cleanWord}%`
         query = query.or(
@@ -207,6 +209,10 @@ export async function GET(request: NextRequest) {
 
   const { data, count, error } = await query
 
+  // Pagina oltre l'ultima: PostgREST risponde PGRST103 → pagina vuota, non un 500
+  if (error?.code === "PGRST103") {
+    return NextResponse.json({ data: [], count: count || 0, totalPages: Math.ceil((count || 0) / pageSize), pageImporto: 0 })
+  }
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
