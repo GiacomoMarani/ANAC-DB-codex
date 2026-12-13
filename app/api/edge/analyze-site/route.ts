@@ -75,6 +75,11 @@ function isBlockedUrl(url: string): boolean {
     if (host === "metadata.google.internal" || host === "metadata.google") return true
     if (host.endsWith(".internal") || host.endsWith(".local")) return true
     if (host === "169.254.169.254" || host === "169.254.170.2") return true
+    // IPv6 letterali: loopback, non specificato, ULA fc00::/7, link-local fe80::/10, IPv4-mapped
+    if (host.startsWith("[")) {
+      if (host === "[::]" || host.startsWith("[::ffff:")) return true
+      if (/^\[f[cd]/.test(host) || /^\[fe[89ab]/.test(host)) return true
+    }
     const ipMatch = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/)
     if (ipMatch) {
       const [, a, b] = ipMatch.map(Number)
@@ -91,16 +96,26 @@ function isBlockedUrl(url: string): boolean {
 }
 
 async function scrapeWebsite(url: string): Promise<string> {
-  if (isBlockedUrl(url)) return ""
   try {
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; TenderBot/1.0)",
-        "Accept": "text/html,application/xhtml+xml",
-      },
-      signal: AbortSignal.timeout(8000),
-    })
-    if (!res.ok) return ""
+    // Redirect seguiti a mano: ogni destinazione passa di nuovo dal controllo SSRF
+    let current = url
+    let res: Response | null = null
+    for (let hop = 0; hop <= 3; hop++) {
+      if (isBlockedUrl(current)) return ""
+      res = await fetch(current, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; TenderBot/1.0)",
+          "Accept": "text/html,application/xhtml+xml",
+        },
+        redirect: "manual",
+        signal: AbortSignal.timeout(8000),
+      })
+      const location = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null
+      if (!location) break
+      current = new URL(location, current).toString()
+      res = null
+    }
+    if (!res || !res.ok) return ""
     const html = await res.text()
     // Strip HTML tags and extract readable text
     return html

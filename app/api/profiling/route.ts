@@ -33,7 +33,10 @@ export async function POST(req: Request) {
     const rawQuery = String(body.query ?? body.partita_iva ?? "")
     const rawRagioneSociale = body.ragione_sociale as string | undefined
     // ANAC live data passed from frontend relay (dataset AGGIUDICATARI_NO_ACCORDO_QUADRO)
-    const anacData = (body.anacData || null) as Array<Record<string, unknown>> | null
+    // Arriva dal client: si usa solo nella risposta a chi l'ha inviato, ma va limitato in dimensione
+    const anacData = Array.isArray(body.anacData)
+      ? (body.anacData.slice(0, 5000) as Array<Record<string, unknown>>)
+      : null
 
     // Auto-detect: if the input is numeric (optionally prefixed with IT), treat as P.IVA
     const cleanedQuery = rawQuery.trim().replace(/[\s\-\.]/g, "")

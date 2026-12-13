@@ -38,8 +38,22 @@ export async function POST(request: NextRequest) {
       source: "ricerca-gare",
     }
 
-    // 1. Save to Supabase
     const supabase = createAdminClient()
+
+    // 0. Limite anti-spam: max 2 lead per email ogni 10 minuti. Oltre, si risponde
+    //    comunque success (nessun indizio a chi abusa) ma non si salva né si notifica.
+    const since = new Date(Date.now() - 10 * 60_000).toISOString()
+    const { count: recent } = await (supabase as unknown as { from: (t: string) => { select: (c: string, o: { count: "exact"; head: true }) => { eq: (k: string, v: string) => { gte: (k: string, v: string) => Promise<{ count: number | null }> } } } })
+      .from("leads")
+      .select("id", { count: "exact", head: true })
+      .eq("email", leadData.email)
+      .gte("created_at", since)
+    if ((recent ?? 0) >= 2) {
+      console.warn("[leads] Rate limit: troppe richieste per la stessa email")
+      return NextResponse.json({ success: true })
+    }
+
+    // 1. Save to Supabase
     const { error: dbError } = await (supabase as unknown as { from: (t: string) => { insert: (v: Record<string, unknown>) => Promise<{ error: { message: string } | null }> } })
       .from("leads")
       .insert(leadData)
