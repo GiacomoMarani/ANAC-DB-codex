@@ -11,6 +11,7 @@ import {
 } from "@/lib/cpv-gare"
 
 export const revalidate = 21600 // 6h, come il sync ANAC PVL
+export const dynamicParams = false // solo le divisioni note: le altre sono 404
 
 export function generateStaticParams() {
   return DIVISIONI.map(d => ({ divisione: d.code }))
