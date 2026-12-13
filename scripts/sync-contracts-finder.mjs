@@ -123,7 +123,7 @@ async function healthCheck() {
 
 // ── Fetch page ────────────────────────────────────────────────────────────────
 
-async function fetchPage(publishedFrom, publishedTo, page, retries = 3) {
+async function fetchPage(publishedFrom, publishedTo, page, retries = 5) {
   const params = new URLSearchParams({
     publishedFrom: `${publishedFrom}T00:00:00`,
     publishedTo:   `${publishedTo}T23:59:59`,
@@ -138,7 +138,9 @@ async function fetchPage(publishedFrom, publishedTo, page, retries = 3) {
     });
 
     if (r.status === 429) {
-      const wait = attempt * 30_000; // 30s, 60s, 90s
+      // Usa Retry-After se il server lo indica, altrimenti 60s, 120s, ... 300s
+      const retryAfter = Number(r.headers.get("retry-after"));
+      const wait = retryAfter > 0 ? retryAfter * 1000 : attempt * 60_000;
       console.warn(`\n  ⚠️ Rate limit (429) pagina ${page} — attendo ${wait/1000}s...`);
       await new Promise(res => setTimeout(res, wait));
       continue;
@@ -236,7 +238,8 @@ async function main() {
 
     if (releases.length < PAGE_SIZE) break;
     page++;
-    await jitter(300, 700);
+    // Pausa piu' lunga: sotto il secondo il sito risponde 429 dopo ~35 pagine
+    await jitter(1500, 2500);
   }
 
   // Cleanup scaduti

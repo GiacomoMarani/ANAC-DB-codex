@@ -1,0 +1,61 @@
+name: "Check Data Freshness (daily)"
+
+on:
+  schedule:
+    # Ogni giorno alle 12:00 UTC; le soglie (2-4 giorni) tollerano i ritardi dei sync
+    - cron: "0 12 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  check:
+    name: "Controllo freschezza fonti"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Controlla le fonti
+        id: check
+        continue-on-error: true
+        run: |
+          node scripts/check-freshness.mjs 2>&1 | tee /tmp/freshness.txt
+          exit ${PIPESTATUS[0]}
+
+      - name: Riepilogo
+        if: always()
+        run: cat /tmp/freshness.txt >> $GITHUB_STEP_SUMMARY
+
+      - name: Apri o aggiorna issue se una fonte e' ferma
+        if: steps.check.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITLE="🚨 Fonti dati non aggiornate"
+          BODY="$(cat /tmp/freshness.txt)
+
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          # Una sola issue aperta alla volta: se esiste gia', aggiunge un commento
+          NUM=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number')
+          if [ -n "$NUM" ]; then
+            gh issue comment "$NUM" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY" --assignee GiacomoMarani
+          fi
+
+      - name: Segnala il fallimento
+        if: steps.check.outcome == 'failure'
+        run: exit 1

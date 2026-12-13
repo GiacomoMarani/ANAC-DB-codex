@@ -235,6 +235,27 @@ async function fetchPVLPage(page, retries) {
   }
 }
 
+// -- Upsert su Supabase (a blocchi da 100) --
+
+async function upsertRecords(records) {
+  let ok = 0;
+  for (let i = 0; i < records.length; i += 100) {
+    const batch = records.slice(i, i + 100);
+    const { error } = await supabase
+      .from("cig")
+      .upsert(batch, { onConflict: "cig", ignoreDuplicates: false });
+    if (error) {
+      console.error("\n  Errore scrittura batch:", error.message);
+    } else {
+      ok += batch.length;
+    }
+  }
+  return ok;
+}
+
+// Dopo questo numero di pagine fallite di fila l'API e' considerata giu'
+const MAX_CONSECUTIVE_FAILURES = 5;
+
 // -- Main --
 
 async function main() {
@@ -265,6 +286,9 @@ async function main() {
   const allRecords = [];
   let totalAvvisiProcessed = 0;
   let totalSkippedExpired = 0;
+  let totalUpserted = 0;
+  let failedPages = 0;
+  let consecutiveFailures = 0;
 
   // Prima pagina
   for (const avviso of firstPage.content || []) {
@@ -281,6 +305,8 @@ async function main() {
     }
   }
   totalAvvisiProcessed += (firstPage.content || []).length;
+  // Scrive subito: se il run viene interrotto, le pagine gia' lette restano salvate
+  totalUpserted += await upsertRecords(allRecords);
   process.stdout.write("  Pagina 1/" + totalPages + " -- " + allCigs.size + " CIG biddabili");
 
   // Paginazione
@@ -294,6 +320,8 @@ async function main() {
       const data = await fetchPVLPage(p);
       const content = data && data.content ? data.content : [];
       totalAvvisiProcessed += content.length;
+      consecutiveFailures = 0;
+      const pageRecords = [];
 
       for (const avviso of content) {
         const extracted = extractFromPVL(avviso);
@@ -301,13 +329,14 @@ async function main() {
           if (!allCigs.has(rec.cig) && allCigs.size < MAX_CIGS) {
             if (isStillBiddable(rec)) {
               allCigs.add(rec.cig);
-              allRecords.push(mapToSupabase(rec));
+              pageRecords.push(mapToSupabase(rec));
             } else {
               totalSkippedExpired++;
             }
           }
         }
       }
+      totalUpserted += await upsertRecords(pageRecords);
 
       process.stdout.write("\r  Pagina " + (p + 1) + "/" + totalPages + " -- " + allCigs.size + " CIG biddabili (" + totalSkippedExpired + " scaduti)    ");
 
@@ -316,6 +345,13 @@ async function main() {
       await new Promise(function(r) { setTimeout(r, 300); });
     } catch (e) {
       console.error("\n  Errore pagina " + (p + 1) + ": " + e.message);
+      failedPages++;
+      consecutiveFailures++;
+      if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+        console.error("  [!] " + consecutiveFailures + " pagine fallite di fila: API PVL non disponibile, interrompo la lettura.");
+        failedPages += totalPages - p - 1;
+        break;
+      }
       await new Promise(function(r) { setTimeout(r, 2000); });
     }
   }
@@ -325,28 +361,17 @@ async function main() {
   console.log("  -> " + totalSkippedExpired + " CIG con scadenza passata (scartati)");
 
   // 3. Upsert su Supabase
+  // (la scrittura avviene pagina per pagina durante la lettura)
   console.log("\n[3] Scrittura su Supabase...");
-  let totalUpserted = 0;
-
-  for (let i = 0; i < allRecords.length; i += 100) {
-    const batch = allRecords.slice(i, i + 100);
-    const { error } = await supabase
-      .from("cig")
-      .upsert(batch, { onConflict: "cig", ignoreDuplicates: false });
-
-    if (error) {
-      console.error("  Errore batch " + (Math.floor(i / 100) + 1) + ":", error.message);
-    } else {
-      totalUpserted += batch.length;
-      process.stdout.write("\r  " + totalUpserted + "/" + allRecords.length + " bandi scritti...");
-    }
-  }
-  console.log("\r  " + totalUpserted + "/" + allRecords.length + " bandi scritti OK    ");
+  console.log("  " + totalUpserted + "/" + allCigs.size + " bandi scritti");
+  if (failedPages > 0) console.log("  [!] Pagine non lette: " + failedPages);
 
   // 4. Chiudi i bandi scaduti
   console.log("\n[4] Pulizia bandi scaduti...");
 
-  if (allCigs.size === 0 || MAX_CIGS < Infinity || SEARCH_QUERY) {
+  // Con pagine non lette i loro bandi mancano da allCigs: la pulizia globale
+  // li chiuderebbe per errore, quindi si usa solo quella per data.
+  if (allCigs.size === 0 || MAX_CIGS < Infinity || SEARCH_QUERY || failedPages > 0) {
     console.log("  [!] Sync parziale o nessun bando scaricato -- pulizia globale SALTATA per sicurezza.");
     const todayStr = new Date().toISOString().slice(0, 10);
     const { error: expErr } = await supabase
@@ -432,8 +457,12 @@ async function main() {
   console.log("  Cleanup ita_tenders:  " + (itaDel ?? 0) + " eliminati");
   console.log("  UUID inclusi:         si (anac_id_avviso)");
   console.log("  Scadenze incluse:     si (data_scadenza_offerta)");
+  console.log("  Pagine non lette:     " + failedPages);
   console.log("  Tempo totale:         " + elapsed + "s");
   console.log("======================================================================");
+
+  // Run incompleto: esce con errore cosi' il workflow risulta fallito
+  if (failedPages > 0) process.exit(1);
 }
 
 main().catch(function(err) {

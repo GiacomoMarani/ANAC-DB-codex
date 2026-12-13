@@ -39,7 +39,7 @@ const FEEDS = [
   },
   {
     id:      "fondazioneconilsud.it",
-    url:     "https://www.fondazioneconilsud.it/category/bandi/feed/",
+    url:     "https://www.fondazioneconilsud.it/feed/?post_type=bando",
     source:  "fondazioneconilsud.it",
     country: "IT",
     filter:  null,

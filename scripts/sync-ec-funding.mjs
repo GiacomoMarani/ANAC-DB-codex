@@ -175,7 +175,7 @@ async function main() {
       const batch = records.slice(i, i + UPSERT_BATCH);
       const { error } = await supabase
         .from("intl_tenders")
-        .upsert(batch, { onConflict: "id", ignoreDuplicates: true });
+        .upsert(batch, { onConflict: "id", ignoreDuplicates: false });
       if (error) {
         console.error(`  ❌ Upsert error: ${error.message}`);
         totalErrors++;
