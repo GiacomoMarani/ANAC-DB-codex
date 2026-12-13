@@ -152,9 +152,14 @@ async function main() {
   console.log(`  📊 Con scadenza futura/recente: ${filtered.length.toLocaleString()}\n`);
 
   // Mappa
+  // Il portale restituisce lo stesso topic piu' volte: un id duplicato nello
+  // stesso batch fa fallire l'upsert ("cannot affect row a second time")
+  const seenIds = new Set();
   const records = filtered
     .map(mapECRecord)
     .filter(r => {
+      if (seenIds.has(r.id)) return false;
+      seenIds.add(r.id);
       // Rimuovi _status dal record prima di salvare
       delete r._status;
       // Escludi senza titolo
