@@ -33,53 +33,6 @@ export interface TedAward {
   source: "ted"
 }
 
-/**
- * Pulisce la ragione sociale per la ricerca a frase su TED.
- * Rimuove suffissi societari (S.p.A., S.r.l., ecc.) e caratteri speciali per massimizzare il matching.
- */
-export function cleanCompanyNameForSearch(raw: string): string {
-  if (!raw) return ""
-
-  let cleaned = raw
-    .replace(/[«»""''„“”]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-
-  // Rimuovi forme giuridiche italiane ed europee prima di rimuovere i punti
-  const suffixes = [
-    /\bS\.?\s*P\.?\s*A\.?\b/gi,
-    /\bS\.?\s*R\.?\s*L\.?\b/gi,
-    /\bS\.?\s*N\.?\s*C\.?\b/gi,
-    /\bS\.?\s*A\.?\s*S\.?\b/gi,
-    /\bS\.?\s*C\.?\s*A\.?\s*R\.?\s*L\.?\b/gi,
-    /\bS\.?\s*C\.?\s*R\.?\s*L\.?\b/gi,
-    /\bSOCIET[AÀ]\s+PER\s+AZIONI\b/gi,
-    /\bSOCIET[AÀ]\s+A\s+RESPONSABILIT[AÀ]\s+LIMITATA\b/gi,
-    /\bSOCIET[AÀ]\s+COOPERATIVA\b/gi,
-    /\bCOOPERATIVA\s+SOCIALE\b/gi,
-    /\bCOOP(?:\.|\b)/gi,
-    /\bONLUS\b/gi,
-    /\bCONSORZIO(?:\s+STABILE|\s+ORDINARIO)?\b/gi,
-  ]
-
-  for (const rx of suffixes) {
-    cleaned = cleaned.replace(rx, " ")
-  }
-
-  // Rimuovi punteggiatura residua
-  cleaned = cleaned
-    .replace(/[–—\-_/\\()[\],.]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-
-  // Se dopo la pulizia è troppo corta (< 3 caratteri), fallback alla stringa originaria sanitizzata
-  if (cleaned.length < 3) {
-    return raw.replace(/["\\]/g, "").trim()
-  }
-
-  return cleaned
-}
-
 /** Estrae un valore multilingua da un campo TED (priorità: ita > eng > fra > primo) */
 function extractTedText(obj: unknown): string | null {
   if (!obj) return null
@@ -139,32 +92,41 @@ export function extractCigFromText(text: string | null | undefined): string | nu
   return null
 }
 
+/** Identificativo nella forma senza prefisso paese, per confrontare "IT00881841001" e "00881841001" */
+function normalizeIdentifier(id: string): string {
+  return id.toUpperCase().replace(/\s+/g, "").replace(/^IT(?=\d{11}$)/, "")
+}
+
 /**
  * Interroga live TED API v3 per cercare le gare vinte (Contract Award Notices)
- * da una specifica azienda per nome o keyword.
+ * da un operatore economico, identificato per P.IVA o codice fiscale.
+ *
+ * La ricerca per nome attribuiva all'azienda gare di omonimi (es. "LEONARDO Germany GmbH").
  */
 export async function lookupTedAwards(
-  companyName: string,
+  identifier: string,
   options?: {
     apiKey?: string
     timeoutMs?: number
     limit?: number
   }
 ): Promise<TedAward[]> {
-  const cleanName = cleanCompanyNameForSearch(companyName)
-  if (!cleanName || cleanName.length < 3) return []
+  const id = normalizeIdentifier(identifier)
+  if (!/^[0-9A-Z]{11,16}$/.test(id)) return []
 
   const apiKey = options?.apiKey ?? process.env.TED_API_KEY ?? ""
   const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const limit = options?.limit ?? 50
 
-  // Query Expert Search di TED: cerca nei bandi di tipo aggiudicazione (CAN)
-  // dove il vincitore contiene la frase del nome aziendale
-  const escapedName = cleanName.replace(/["\\]/g, "")
-  const query = `notice-type IN (can-standard, can-social, can-desg, can-tran) AND winner-name ~ "${escapedName}"`
+  // Query Expert Search di TED: avvisi di aggiudicazione (CAN) in cui l'aggiudicatario
+  // ha questo identificativo. Su TED la P.IVA compare sia con sia senza prefisso "IT".
+  const ids = /^\d{11}$/.test(id) ? `${id}, IT${id}` : id
+  const query = `notice-type IN (can-standard, can-social, can-desg, can-tran) AND organisation-identifier-tenderer IN (${ids})`
 
   const fields = [
     "publication-number",
+    "procedure-identifier",
+    "winner-identifier",
     "notice-type",
     "tender-identifier",
     "internal-identifier-lot",
@@ -213,7 +175,9 @@ export async function lookupTedAwards(
 
       const data = await res.json()
       const notices = data.notices ?? []
-      const results: TedAward[] = []
+      // Una gara per procedura: le rettifiche hanno lo stesso procedure-identifier
+      // dell'avviso originale e si tiene l'avviso più recente
+      const byProcedure = new Map<string, TedAward>()
 
       for (const notice of notices) {
         const pubNum = notice["publication-number"]
@@ -237,12 +201,15 @@ export async function lookupTedAwards(
           extractedCig = extractCigFromText(oggettoGara)
         }
 
-        // Importo totale
+        // Importo totale: total-value vale per l'intero avviso. Si attribuisce all'azienda
+        // solo se è l'unica aggiudicataria; con più vincitori la quota non è determinabile.
+        const winnerIds = new Set(extractTedStringArray(notice["winner-identifier"]).map(normalizeIdentifier))
+        const soleWinner = winnerIds.size <= 1
         let importo: number | null = null
         const totalVal = notice["total-value"]
-        if (typeof totalVal === "number" && !isNaN(totalVal)) {
+        if (soleWinner && typeof totalVal === "number" && !isNaN(totalVal)) {
           importo = totalVal
-        } else if (typeof totalVal === "object" && totalVal != null) {
+        } else if (soleWinner && typeof totalVal === "object" && totalVal != null) {
           const valObj = totalVal as { amount?: unknown; value?: unknown }
           const num = Number(valObj.amount ?? valObj.value)
           if (!isNaN(num) && num > 0) importo = num
@@ -276,11 +243,11 @@ export async function lookupTedAwards(
         const winnerCities = extractTedStringArray(notice["winner-city"])
         const provincia = winnerCities[0] || buyerCountry || null
 
-        // Nome vincitore confermato
+        // Nome vincitore: con più aggiudicatari il primo nome può essere di un'altra azienda
         const winnerNames = extractTedStringArray(notice["winner-name"])
-        const winnerName = winnerNames[0] || companyName
+        const winnerName = soleWinner ? winnerNames[0] || null : null
 
-        results.push({
+        const award: TedAward = {
           id: `ted:${pubNum}`,
           publication_number: String(pubNum),
           cig: extractedCig,
@@ -295,10 +262,16 @@ export async function lookupTedAwards(
           stazione_appaltante: stazione,
           buyer_country: buyerCountry,
           source: "ted",
-        })
+        }
+
+        const procKey = extractTedText(notice["procedure-identifier"]) || String(pubNum)
+        const previous = byProcedure.get(procKey)
+        if (!previous || (dataPub ?? "") >= (previous.data_aggiudicazione ?? "")) {
+          byProcedure.set(procKey, award)
+        }
       }
 
-      return results
+      return [...byProcedure.values()]
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err))
       if (attempt < MAX_RETRIES) {
@@ -308,6 +281,6 @@ export async function lookupTedAwards(
     }
   }
 
-  console.warn(`[TED Awards] Lookup failed for "${companyName}":`, lastError?.message)
+  console.warn(`[TED Awards] Lookup failed for "${id}":`, lastError?.message)
   return []
 }

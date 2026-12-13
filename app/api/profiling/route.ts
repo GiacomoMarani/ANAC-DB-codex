@@ -273,21 +273,12 @@ export async function POST(req: Request) {
       console.log(`[profiling] ANAC live relay: ${anacLiveRecords.length} records for ${lookupKey}`)
     }
 
-    // Nome azienda per interrogare le gare europee su TED (CAN notices)
-    const companyNameForTed =
-      viesResult.name ||
-      localData[0]?.denominazione ||
-      (anacLiveRecords.length > 0 ? anacLiveRecords[0].denominazione : null) ||
-      scpData[0]?.denominazione ||
-      null
-
+    // Gare europee su TED (CAN notices), cercate per P.IVA / CF dell'aggiudicatario
     let tedAwards: TedAward[] = []
-    if (companyNameForTed) {
-      try {
-        tedAwards = await lookupTedAwards(companyNameForTed, { limit: 100 })
-      } catch (tedErr) {
-        console.warn("[profiling] TED lookup error:", tedErr)
-      }
+    try {
+      tedAwards = await lookupTedAwards(lookupKey, { limit: 100 })
+    } catch (tedErr) {
+      console.warn("[profiling] TED lookup error:", tedErr)
     }
 
     // ── Map Turso storico records to local format ─────
@@ -377,7 +368,7 @@ export async function POST(req: Request) {
 
     // Se aggiudicatari ha la denominazione e VIES non ha il nome, usa quella
     if (!profile.ragione_sociale && hasRealData) {
-      profile.ragione_sociale = aggiudicatariData[0].denominazione
+      profile.ragione_sociale = aggiudicatariData.find((a) => a.denominazione)?.denominazione ?? null
     }
 
     // ── PATH A: Dati reali da aggiudicatari (locale o SCP/MIT) ──────
