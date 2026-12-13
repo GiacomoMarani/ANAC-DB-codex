@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
     if (resendKey) {
       try {
         const resend = new Resend(resendKey)
-        await resend.emails.send({
+        const { error: emailError } = await resend.emails.send({
           from: "Tender AI DB <onboarding@resend.dev>",
           to: ADMIN_EMAIL,
           subject: `🔔 Nuovo lead: ${leadData.nome} ${leadData.cognome} — Tender AI DB`,
@@ -89,6 +89,7 @@ export async function POST(request: NextRequest) {
             </div>
           `,
         })
+        if (emailError) console.error("[leads] Resend email error:", emailError)
       } catch (emailErr) {
         console.error("[leads] Resend email error:", emailErr)
         // Don't block UX for email failures
