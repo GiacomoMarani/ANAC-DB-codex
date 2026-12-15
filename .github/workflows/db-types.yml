@@ -37,7 +37,7 @@ jobs:
         run: |
           {
             echo "// Generato automaticamente da .github/workflows/db-types.yml (supabase gen types) — non modificare a mano."
-            npx --yes supabase@latest gen types typescript --project-id "$PROJECT_REF" --schema public
+            npx --yes supabase@latest gen types typescript --remote="$PROJECT_REF" --schema public
           } > "$OUT.new"
           mv "$OUT.new" "$OUT"
 
