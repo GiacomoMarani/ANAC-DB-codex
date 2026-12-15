@@ -1,5 +1,4 @@
-// Generato da Supabase (generate_typescript_types, progetto ANAC DB) — non modificare a mano:
-// rigenerare dopo ogni migrazione.
+// Generato automaticamente da .github/workflows/db-types.yml (supabase gen types) — non modificare a mano.
 export type Json =
   | string
   | number

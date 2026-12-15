@@ -1,0 +1,62 @@
+# Rigenera lib/supabase/database.types.ts dallo schema live di Supabase e lo committa se cambia.
+name: "DB Types (auto)"
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**"]
+  schedule:
+    # Ogni giorno alle 04:00 UTC: intercetta anche modifiche fatte dalla dashboard Supabase
+    - cron: "0 4 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: db-types
+  cancel-in-progress: true
+
+jobs:
+  types:
+    name: "Rigenera tipi Supabase"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: gfbbqvtjnmigatrplnhc
+      OUT: lib/supabase/database.types.ts
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Genera i tipi dallo schema live
+        run: |
+          {
+            echo "// Generato automaticamente da .github/workflows/db-types.yml (supabase gen types) — non modificare a mano."
+            npx --yes supabase@latest gen types typescript --project-id "$PROJECT_REF" --schema public
+          } > "$OUT.new"
+          mv "$OUT.new" "$OUT"
+
+      - name: Nessuna modifica?
+        id: diff
+        run: |
+          if git diff --quiet -- "$OUT"; then echo "changed=false" >> $GITHUB_OUTPUT; else echo "changed=true" >> $GITHUB_OUTPUT; fi
+
+      - name: Type check con i nuovi tipi
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          npm ci --ignore-scripts
+          npx tsc --noEmit -p .
+
+      - name: Commit e push
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$OUT"
+          git commit -m "chore(db): rigenera database.types.ts dallo schema Supabase"
+          git push
