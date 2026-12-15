@@ -289,6 +289,29 @@ async function main() {
   let totalUpserted = 0;
   let failedPages = 0;
   let consecutiveFailures = 0;
+  const failedIdx = [];
+  let apiDown = false;
+
+  // Estrae i CIG biddabili di una pagina, li scrive e restituisce quanti avvisi conteneva
+  async function processPage(content) {
+    totalAvvisiProcessed += content.length;
+    const pageRecords = [];
+    for (const avviso of content) {
+      const extracted = extractFromPVL(avviso);
+      for (const rec of extracted) {
+        if (!allCigs.has(rec.cig) && allCigs.size < MAX_CIGS) {
+          if (isStillBiddable(rec)) {
+            allCigs.add(rec.cig);
+            pageRecords.push(mapToSupabase(rec));
+          } else {
+            totalSkippedExpired++;
+          }
+        }
+      }
+    }
+    totalUpserted += await upsertRecords(pageRecords);
+    return content.length;
+  }
 
   // Prima pagina
   for (const avviso of firstPage.content || []) {
@@ -319,24 +342,8 @@ async function main() {
     try {
       const data = await fetchPVLPage(p);
       const content = data && data.content ? data.content : [];
-      totalAvvisiProcessed += content.length;
       consecutiveFailures = 0;
-      const pageRecords = [];
-
-      for (const avviso of content) {
-        const extracted = extractFromPVL(avviso);
-        for (const rec of extracted) {
-          if (!allCigs.has(rec.cig) && allCigs.size < MAX_CIGS) {
-            if (isStillBiddable(rec)) {
-              allCigs.add(rec.cig);
-              pageRecords.push(mapToSupabase(rec));
-            } else {
-              totalSkippedExpired++;
-            }
-          }
-        }
-      }
-      totalUpserted += await upsertRecords(pageRecords);
+      await processPage(content);
 
       process.stdout.write("\r  Pagina " + (p + 1) + "/" + totalPages + " -- " + allCigs.size + " CIG biddabili (" + totalSkippedExpired + " scaduti)    ");
 
@@ -346,13 +353,33 @@ async function main() {
     } catch (e) {
       console.error("\n  Errore pagina " + (p + 1) + ": " + e.message);
       failedPages++;
+      failedIdx.push(p);
       consecutiveFailures++;
       if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
         console.error("  [!] " + consecutiveFailures + " pagine fallite di fila: API PVL non disponibile, interrompo la lettura.");
         failedPages += totalPages - p - 1;
+        apiDown = true;
         break;
       }
       await new Promise(function(r) { setTimeout(r, 2000); });
+    }
+  }
+
+  // Secondo passaggio sulle pagine fallite (di solito timeout momentanei dell'API).
+  // Si rilegge anche la pagina successiva: nel frattempo nuovi avvisi possono aver
+  // spostato in avanti il contenuto (ordinamento per data pubblicazione desc).
+  if (failedIdx.length > 0 && !apiDown) {
+    console.log("\n\n  Riprovo " + failedIdx.length + " pagine fallite tra 30s...");
+    await new Promise(function(r) { setTimeout(r, 30000); });
+    for (const p of failedIdx) {
+      try {
+        await processPage((await fetchPVLPage(p)).content || []);
+        if (p + 1 < totalPages) await processPage((await fetchPVLPage(p + 1)).content || []);
+        failedPages--;
+        console.log("  Pagina " + (p + 1) + " recuperata");
+      } catch (e) {
+        console.error("  Pagina " + (p + 1) + " ancora non leggibile: " + e.message);
+      }
     }
   }
 
