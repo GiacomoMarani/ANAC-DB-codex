@@ -1,217 +1,590 @@
+// Generato da Supabase (generate_typescript_types, progetto ANAC DB) — non modificare a mano:
+// rigenerare dopo ogni migrazione.
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.5"
+  }
   public: {
     Tables: {
-      cig: {
+      aggiudicatari: {
         Row: {
-          id: number
           cig: string
-          oggetto_gara: string | null
-          importo_lotto: number | null
-          oggetto_principale_contratto: string | null
-          stato: string | null
-          provincia: string | null
-          data_pubblicazione: string | null
-          data_scadenza_offerta: string | null
-          sezione_regionale: string | null
+          codice_cpv: string | null
+          codice_fiscale: string
+          created_at: string | null
+          data_aggiudicazione: string | null
+          denominazione: string | null
           descrizione_cpv: string | null
-          denominazione_amministrazione_appaltante: string | null
-          anac_id_avviso: string | null
-          esito: string | null
+          id: number
+          importo_aggiudicazione: number | null
+          oggetto_gara: string | null
+          provincia: string | null
+          ruolo: string | null
+          tipo_soggetto: string | null
         }
+        ComputedFields: never
         Insert: {
-          id?: number
           cig: string
-          oggetto_gara?: string | null
-          importo_lotto?: number | null
-          oggetto_principale_contratto?: string | null
-          stato?: string | null
-          provincia?: string | null
-          data_pubblicazione?: string | null
-          data_scadenza_offerta?: string | null
-          sezione_regionale?: string | null
+          codice_cpv?: string | null
+          codice_fiscale: string
+          created_at?: string | null
+          data_aggiudicazione?: string | null
+          denominazione?: string | null
           descrizione_cpv?: string | null
-          denominazione_amministrazione_appaltante?: string | null
-          anac_id_avviso?: string | null
-          esito?: string | null
+          id?: number
+          importo_aggiudicazione?: number | null
+          oggetto_gara?: string | null
+          provincia?: string | null
+          ruolo?: string | null
+          tipo_soggetto?: string | null
         }
         Update: {
-          id?: number
           cig?: string
+          codice_cpv?: string | null
+          codice_fiscale?: string
+          created_at?: string | null
+          data_aggiudicazione?: string | null
+          denominazione?: string | null
+          descrizione_cpv?: string | null
+          id?: number
+          importo_aggiudicazione?: number | null
           oggetto_gara?: string | null
-          importo_lotto?: number | null
-          oggetto_principale_contratto?: string | null
-          stato?: string | null
           provincia?: string | null
+          ruolo?: string | null
+          tipo_soggetto?: string | null
+        }
+        Relationships: []
+      }
+      cig: {
+        Row: {
+          anac_id_avviso: string | null
+          cig: string
+          cpv_code: string | null
+          cpv_divisione: string | null
+          data_pubblicazione: string | null
+          data_scadenza_offerta: string | null
+          denominazione_amministrazione_appaltante: string | null
+          descrizione_cpv: string | null
+          esito: string | null
+          id: number
+          importo_lotto: number | null
+          oggetto_gara: string | null
+          oggetto_principale_contratto: string | null
+          provincia: string | null
+          provincia_norm: string | null
+          regione: string | null
+          sezione_regionale: string | null
+          stato: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          anac_id_avviso?: string | null
+          cig: string
+          cpv_code?: string | null
+          cpv_divisione?: never
           data_pubblicazione?: string | null
           data_scadenza_offerta?: string | null
-          sezione_regionale?: string | null
-          descrizione_cpv?: string | null
           denominazione_amministrazione_appaltante?: string | null
-          anac_id_avviso?: string | null
+          descrizione_cpv?: string | null
           esito?: string | null
+          id?: number
+          importo_lotto?: number | null
+          oggetto_gara?: string | null
+          oggetto_principale_contratto?: string | null
+          provincia?: string | null
+          provincia_norm?: string | null
+          regione?: string | null
+          sezione_regionale?: string | null
+          stato?: string | null
+        }
+        Update: {
+          anac_id_avviso?: string | null
+          cig?: string
+          cpv_code?: string | null
+          cpv_divisione?: never
+          data_pubblicazione?: string | null
+          data_scadenza_offerta?: string | null
+          denominazione_amministrazione_appaltante?: string | null
+          descrizione_cpv?: string | null
+          esito?: string | null
+          id?: number
+          importo_lotto?: number | null
+          oggetto_gara?: string | null
+          oggetto_principale_contratto?: string | null
+          provincia?: string | null
+          provincia_norm?: string | null
+          regione?: string | null
+          sezione_regionale?: string | null
+          stato?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cig_cpv_code_fkey"
+            columns: ["cpv_code"]
+            isOneToOne: false
+            referencedRelation: "cpv_vocabolario"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      cpv_vocabolario: {
+        Row: {
+          check_digit: string | null
+          code: string
+          divisione: string
+          label_it: string
+          label_norm: string | null
+          livello: number
+          parent_code: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          check_digit?: string | null
+          code: string
+          divisione: string
+          label_it: string
+          label_norm?: never
+          livello: number
+          parent_code?: string | null
+        }
+        Update: {
+          check_digit?: string | null
+          code?: string
+          divisione?: string
+          label_it?: string
+          label_norm?: never
+          livello?: number
+          parent_code?: string | null
+        }
+        Relationships: []
+      }
+      geo_luoghi: {
+        Row: {
+          nome_norm: string
+          provincia: string | null
+          regione: string
+        }
+        ComputedFields: never
+        Insert: {
+          nome_norm: string
+          provincia?: string | null
+          regione: string
+        }
+        Update: {
+          nome_norm?: string
+          provincia?: string | null
+          regione?: string
+        }
+        Relationships: []
+      }
+      intl_tenders: {
+        Row: {
+          come_candidarsi: string | null
+          country: string | null
+          descrizione: string | null
+          destinatari: string | null
+          dimensione_impresa: string | null
+          ente: string | null
+          fts: unknown
+          id: string
+          importo_max: number | null
+          intl_created_at: string | null
+          link: string | null
+          regione_richiesta: string | null
+          scadenza: string | null
+          settori: string | null
+          slug: string | null
+          source: string
+          synced_at: string | null
+          tender_type: string | null
+          titolo: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          come_candidarsi?: string | null
+          country?: string | null
+          descrizione?: string | null
+          destinatari?: string | null
+          dimensione_impresa?: string | null
+          ente?: string | null
+          fts?: never
+          id: string
+          importo_max?: number | null
+          intl_created_at?: string | null
+          link?: string | null
+          regione_richiesta?: string | null
+          scadenza?: string | null
+          settori?: string | null
+          slug?: string | null
+          source: string
+          synced_at?: string | null
+          tender_type?: string | null
+          titolo?: string | null
+        }
+        Update: {
+          come_candidarsi?: string | null
+          country?: string | null
+          descrizione?: string | null
+          destinatari?: string | null
+          dimensione_impresa?: string | null
+          ente?: string | null
+          fts?: never
+          id?: string
+          importo_max?: number | null
+          intl_created_at?: string | null
+          link?: string | null
+          regione_richiesta?: string | null
+          scadenza?: string | null
+          settori?: string | null
+          slug?: string | null
+          source?: string
+          synced_at?: string | null
+          tender_type?: string | null
+          titolo?: string | null
         }
         Relationships: []
       }
       ita_tenders: {
         Row: {
-          id: number
-          oggetto: string | null
+          cig: string | null
+          codice_cpv: string | null
+          created_at: string | null
+          data_pubblicazione: string | null
+          data_scadenza: string | null
           descrizione: string | null
-          sources: string
+          id: number
           importo: number | null
+          is_rettifica: boolean | null
+          link_web: string | null
+          luogo: string | null
           numero_gara: string | null
+          oggetto: string | null
+          provincia: string | null
+          scraped_at: string | null
+          sources: string
           stazione_appaltante: string | null
           tipo_procedura: string | null
-          link_web: string | null
-          is_rettifica: boolean
-          data_scadenza: string | null
-          luogo: string | null
-          created_at: string | null
-          scraped_at: string | null
-          cig: string | null
-          provincia: string | null
-          data_pubblicazione: string | null
-          codice_cpv: string | null
         }
+        ComputedFields: never
         Insert: {
-          id: number
-          oggetto?: string | null
+          cig?: string | null
+          codice_cpv?: string | null
+          created_at?: string | null
+          data_pubblicazione?: string | null
+          data_scadenza?: string | null
           descrizione?: string | null
-          sources: string
+          id: number
           importo?: number | null
+          is_rettifica?: boolean | null
+          link_web?: string | null
+          luogo?: string | null
           numero_gara?: string | null
+          oggetto?: string | null
+          provincia?: string | null
+          scraped_at?: string | null
+          sources: string
           stazione_appaltante?: string | null
           tipo_procedura?: string | null
-          link_web?: string | null
-          is_rettifica?: boolean
-          data_scadenza?: string | null
-          luogo?: string | null
-          created_at?: string | null
-          scraped_at?: string | null
-          cig?: string | null
-          provincia?: string | null
-          data_pubblicazione?: string | null
-          codice_cpv?: string | null
         }
         Update: {
-          id?: number
-          oggetto?: string | null
+          cig?: string | null
+          codice_cpv?: string | null
+          created_at?: string | null
+          data_pubblicazione?: string | null
+          data_scadenza?: string | null
           descrizione?: string | null
-          sources?: string
+          id?: number
           importo?: number | null
+          is_rettifica?: boolean | null
+          link_web?: string | null
+          luogo?: string | null
           numero_gara?: string | null
+          oggetto?: string | null
+          provincia?: string | null
+          scraped_at?: string | null
+          sources?: string
           stazione_appaltante?: string | null
           tipo_procedura?: string | null
-          link_web?: string | null
-          is_rettifica?: boolean
-          data_scadenza?: string | null
-          luogo?: string | null
-          created_at?: string | null
-          scraped_at?: string | null
-          cig?: string | null
-          provincia?: string | null
-          data_pubblicazione?: string | null
-          codice_cpv?: string | null
         }
         Relationships: []
       }
-      aggiudicatari: {
+      leads: {
         Row: {
-          id: number
-          codice_fiscale: string
-          denominazione: string | null
-          tipo_soggetto: string | null
-          cig: string
-          importo_aggiudicazione: number | null
-          data_aggiudicazione: string | null
-          ruolo: string | null
-          codice_cpv: string | null
-          descrizione_cpv: string | null
-          oggetto_gara: string | null
-          provincia: string | null
+          cognome: string | null
           created_at: string | null
+          email: string
+          id: number
+          nome: string | null
+          source: string | null
+          tender_id: string | null
         }
+        ComputedFields: never
         Insert: {
-          id?: number
-          codice_fiscale: string
-          denominazione?: string | null
-          tipo_soggetto?: string | null
-          cig: string
-          importo_aggiudicazione?: number | null
-          data_aggiudicazione?: string | null
-          ruolo?: string | null
-          codice_cpv?: string | null
-          descrizione_cpv?: string | null
-          oggetto_gara?: string | null
-          provincia?: string | null
+          cognome?: string | null
           created_at?: string | null
+          email: string
+          id?: never
+          nome?: string | null
+          source?: string | null
+          tender_id?: string | null
         }
         Update: {
-          id?: number
-          codice_fiscale?: string
-          denominazione?: string | null
-          tipo_soggetto?: string | null
-          cig?: string
-          importo_aggiudicazione?: number | null
-          data_aggiudicazione?: string | null
-          ruolo?: string | null
-          codice_cpv?: string | null
-          descrizione_cpv?: string | null
-          oggetto_gara?: string | null
-          provincia?: string | null
+          cognome?: string | null
           created_at?: string | null
+          email?: string
+          id?: never
+          nome?: string | null
+          source?: string | null
+          tender_id?: string | null
         }
         Relationships: []
       }
       partecipanti: {
         Row: {
-          id: number
-          codice_fiscale: string
-          denominazione: string | null
-          tipo_soggetto: string | null
           cig: string
-          ruolo: string | null
-          id_aggiudicazione: string | null
           codice_cpv: string | null
+          codice_fiscale: string
+          created_at: string | null
+          denominazione: string | null
           descrizione_cpv: string | null
+          id: number
+          id_aggiudicazione: string | null
           oggetto_gara: string | null
           provincia: string | null
-          created_at: string | null
+          ruolo: string | null
+          tipo_soggetto: string | null
         }
+        ComputedFields: never
         Insert: {
-          id?: number
-          codice_fiscale: string
-          denominazione?: string | null
-          tipo_soggetto?: string | null
           cig: string
-          ruolo?: string | null
-          id_aggiudicazione?: string | null
           codice_cpv?: string | null
+          codice_fiscale: string
+          created_at?: string | null
+          denominazione?: string | null
           descrizione_cpv?: string | null
+          id?: number
+          id_aggiudicazione?: string | null
           oggetto_gara?: string | null
           provincia?: string | null
-          created_at?: string | null
+          ruolo?: string | null
+          tipo_soggetto?: string | null
         }
         Update: {
-          id?: number
-          codice_fiscale?: string
-          denominazione?: string | null
-          tipo_soggetto?: string | null
           cig?: string
-          ruolo?: string | null
-          id_aggiudicazione?: string | null
           codice_cpv?: string | null
+          codice_fiscale?: string
+          created_at?: string | null
+          denominazione?: string | null
           descrizione_cpv?: string | null
+          id?: number
+          id_aggiudicazione?: string | null
           oggetto_gara?: string | null
           provincia?: string | null
-          created_at?: string | null
+          ruolo?: string | null
+          tipo_soggetto?: string | null
+        }
+        Relationships: []
+      }
+      telemetry_pings: {
+        Row: {
+          hostname: string
+          id: number
+          received_at: string | null
+          version: string | null
+          watermark: string
+        }
+        ComputedFields: never
+        Insert: {
+          hostname: string
+          id?: never
+          received_at?: string | null
+          version?: string | null
+          watermark: string
+        }
+        Update: {
+          hostname?: string
+          id?: never
+          received_at?: string | null
+          version?: string | null
+          watermark?: string
         }
         Relationships: []
       }
     }
-    Views: Record<string, never>
-    Functions: Record<string, never>
-    Enums: Record<string, never>
-    CompositeTypes: Record<string, never>
+    Views: {
+      cig_gare: {
+        Row: {
+          anac_id_avviso: string | null
+          cig: string | null
+          cpv_code: string | null
+          cpv_divisione: string | null
+          cpv_label: string | null
+          data_pubblicazione: string | null
+          data_scadenza_offerta: string | null
+          denominazione_amministrazione_appaltante: string | null
+          descrizione_cpv: string | null
+          importo_lotto: number | null
+          oggetto_gara: string | null
+          oggetto_principale_contratto: string | null
+          provincia: string | null
+          provincia_norm: string | null
+          regione: string | null
+          sezione_regionale: string | null
+          stato: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "cig_cpv_code_fkey"
+            columns: ["cpv_code"]
+            isOneToOne: false
+            referencedRelation: "cpv_vocabolario"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+    }
+    Functions: {
+      norm_txt: { Args: { t: string }; Returns: string }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
 }
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const

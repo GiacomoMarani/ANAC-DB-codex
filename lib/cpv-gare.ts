@@ -5,55 +5,42 @@
 import "server-only"
 
 /**
- * Gare aperte (tabella cig) arricchite con codice CPV, divisione, provincia e regione,
- * per le pagine /codici-cpv, /codici-cpv/[divisione] e /gara/[cig].
+ * Gare (vista public.cig_gare) con codice CPV, divisione, provincia e regione, per le
+ * pagine /codici-cpv, /codici-cpv/[divisione], /gara/[cig] e la sitemap.
  *
- * La PVL ANAC fornisce solo la descrizione del CPV ("Servizi di ingegneria"), non il
- * codice: il codice si ricava dal vocabolario CPV 2008 (public/cpv/cpv-full.json),
- * dove le etichette italiane sono univoche (verificato: 5.683/5.685 gare abbinate).
+ * Codice CPV, divisione, provincia e regione sono colonne di cig calcolate dal database
+ * (trigger trg_cig_deriva_cpv_luogo, vocabolario public.cpv_vocabolario, luoghi
+ * public.geo_luoghi): vedi supabase/migrations/20261215000000_cig_cpv_luogo_strutturali.sql.
  */
 
-import cpvFull from "@/public/cpv/cpv-full.json"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { resolveLuogo } from "@/lib/geo-it"
 
-// ─── Vocabolario CPV ─────────────────────────────────────────────────────────
-
-/** [code, labelIt, level, parentCode, division, isLeaf, search] */
-type RawItem = [string, string, number, string | null, string, number, string]
-
-function normLabel(s: string): string {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
-}
-
-const CODE_BY_LABEL = new Map<string, string>()
-const LABEL_BY_CODE = new Map<string, string>()
-for (const [code, label] of (cpvFull as unknown as { items: RawItem[] }).items) {
-  const c8 = code.slice(0, 8)
-  LABEL_BY_CODE.set(c8, label)
-  const k = normLabel(label)
-  if (!CODE_BY_LABEL.has(k)) CODE_BY_LABEL.set(k, c8)
-}
+// ─── Divisioni CPV ───────────────────────────────────────────────────────────
 
 export interface CpvDivisione { code: string; label: string }
 
-export const DIVISIONI: CpvDivisione[] = (cpvFull as { divisions: { code: string; label: string }[] }).divisions
-  .map(d => ({ code: d.code, label: d.label }))
+let divisioniCache: Promise<CpvDivisione[]> | null = null
 
-export function divisioneLabel(code: string): string | null {
-  return DIVISIONI.find(d => d.code === code)?.label ?? null
+/** Le 45 divisioni del CPV 2008 (livello 1 di cpv_vocabolario), in ordine di codice. */
+export function getDivisioni(): Promise<CpvDivisione[]> {
+  divisioniCache ??= (async () => {
+    const { data, error } = await createAdminClient()
+      .from("cpv_vocabolario")
+      .select("divisione,label_it")
+      .eq("livello", 1)
+      .order("divisione")
+    if (error) {
+      divisioniCache = null
+      throw new Error("Lettura divisioni CPV: " + error.message)
+    }
+    return (data as unknown as { divisione: string; label_it: string }[])
+      .map(d => ({ code: d.divisione, label: d.label_it }))
+  })()
+  return divisioniCache
 }
 
-/** Codice CPV a 8 cifre da un valore che può essere già un codice o una descrizione. */
-export function cpvCodeOf(raw: string | null): string | null {
-  if (!raw) return null
-  const m = raw.match(/^(\d{8})/)
-  if (m) return m[1]
-  return CODE_BY_LABEL.get(normLabel(raw)) ?? null
-}
-
-export function cpvLabelOf(code: string): string | null {
-  return LABEL_BY_CODE.get(code) ?? null
+export async function getDivisione(code: string): Promise<CpvDivisione | null> {
+  return (await getDivisioni()).find(d => d.code === code) ?? null
 }
 
 // ─── Gare ────────────────────────────────────────────────────────────────────
@@ -77,8 +64,9 @@ export interface Gara {
 }
 
 const COLUMNS =
-  "cig,oggetto_gara,descrizione_cpv,provincia,sezione_regionale,oggetto_principale_contratto,importo_lotto," +
-  "data_pubblicazione,data_scadenza_offerta,denominazione_amministrazione_appaltante,anac_id_avviso,stato"
+  "cig,oggetto_gara,descrizione_cpv,cpv_code,cpv_divisione,cpv_label,provincia,sezione_regionale,provincia_norm,regione," +
+  "oggetto_principale_contratto,importo_lotto,data_pubblicazione,data_scadenza_offerta," +
+  "denominazione_amministrazione_appaltante,anac_id_avviso,stato"
 
 type Row = Record<string, string | number | null>
 
@@ -93,19 +81,16 @@ function decodeEntities(s: string | null): string | null {
 }
 
 function toGara(r: Row): Gara {
-  const cpvRaw = (r.descrizione_cpv as string | null) ?? null
-  const cpvCode = cpvCodeOf(cpvRaw)
-  const luogo = (r.provincia as string | null) ?? (r.sezione_regionale as string | null) ?? null
-  const geo = resolveLuogo(luogo)
+  const cpvCode = (r.cpv_code as string | null) ?? null
   return {
     cig: r.cig as string,
     oggetto: decodeEntities((r.oggetto_gara as string | null) ?? null),
     cpvCode,
-    cpvLabel: cpvCode ? cpvLabelOf(cpvCode) : cpvRaw,
-    divisione: cpvCode ? cpvCode.slice(0, 2) : null,
-    provincia: geo.provincia,
-    regione: geo.regione,
-    luogo,
+    cpvLabel: (r.cpv_label as string | null) ?? (r.descrizione_cpv as string | null) ?? null,
+    divisione: (r.cpv_divisione as string | null) ?? null,
+    provincia: (r.provincia_norm as string | null) ?? null,
+    regione: (r.regione as string | null) ?? null,
+    luogo: (r.provincia as string | null) ?? (r.sezione_regionale as string | null) ?? null,
     natura: (r.oggetto_principale_contratto as string | null) ?? null,
     importo: typeof r.importo_lotto === "number" ? r.importo_lotto : null,
     dataPubblicazione: (r.data_pubblicazione as string | null) ?? null,
@@ -131,7 +116,7 @@ export async function getGareAperte(): Promise<Gara[]> {
   const pageSize = 1000
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await supabase
-      .from("cig")
+      .from("cig_gare")
       .select(COLUMNS)
       .eq("stato", "active")
       .or(`data_scadenza_offerta.gte.${today()},data_scadenza_offerta.is.null`)
@@ -147,7 +132,7 @@ export async function getGareAperte(): Promise<Gara[]> {
 }
 
 export async function getGara(cig: string): Promise<Gara | null> {
-  const { data, error } = await createAdminClient().from("cig").select(COLUMNS).eq("cig", cig).maybeSingle()
+  const { data, error } = await createAdminClient().from("cig_gare").select(COLUMNS).eq("cig", cig).maybeSingle()
   if (error) throw new Error("Lettura gara: " + error.message)
   return data ? toGara(data as unknown as Row) : null
 }

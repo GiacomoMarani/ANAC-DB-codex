@@ -5,7 +5,7 @@
 import { Suspense } from "react"
 import type { Metadata } from "next"
 import { CodiciCpvBrowser } from "./cpv-browser"
-import { DIVISIONI, getGareAperte, unaPerProcedura } from "@/lib/cpv-gare"
+import { getDivisioni, getGareAperte, unaPerProcedura } from "@/lib/cpv-gare"
 
 export const revalidate = 21600 // 6h, come il sync ANAC PVL
 
@@ -16,11 +16,12 @@ export const metadata: Metadata = {
 }
 
 export default async function CodiciCpvPage() {
-  const tutte = await getGareAperte()
+  const [divisioni, tutte] = await Promise.all([getDivisioni(), getGareAperte()])
   // Una procedura con lotti in più divisioni è contata in ciascuna
-  const perDivisione = new Map(DIVISIONI.map(d =>
-    [d.code, unaPerProcedura(tutte.filter(g => g.divisione === d.code)).length]))
-  const divisioniGare = DIVISIONI.map(d => ({ ...d, aperte: perDivisione.get(d.code) ?? 0 }))
+  const divisioniGare = divisioni.map(d => ({
+    ...d,
+    aperte: unaPerProcedura(tutte.filter(g => g.divisione === d.code)).length,
+  }))
   return (
     <Suspense>
       <CodiciCpvBrowser divisioniGare={divisioniGare} />

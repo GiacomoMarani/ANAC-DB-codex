@@ -7,21 +7,21 @@ import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { SiteNav } from "@/components/site-nav"
 import {
-  DIVISIONI, divisioneLabel, getGareAperte, countBy, piuRecenti, unaPerProcedura, cpvLabelOf, fmtEuro, fmtData,
+  getDivisioni, getDivisione, getGareAperte, countBy, piuRecenti, unaPerProcedura, fmtEuro, fmtData,
 } from "@/lib/cpv-gare"
 
 export const revalidate = 21600 // 6h, come il sync ANAC PVL
 export const dynamicParams = false // solo le divisioni note: le altre sono 404
 
-export function generateStaticParams() {
-  return DIVISIONI.map(d => ({ divisione: d.code }))
+export async function generateStaticParams() {
+  return (await getDivisioni()).map(d => ({ divisione: d.code }))
 }
 
 type Props = { params: Promise<{ divisione: string }> }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { divisione } = await params
-  const label = divisioneLabel(divisione)
+  const label = (await getDivisione(divisione))?.label
   if (!label) return {}
   return {
     title: `Bandi di gara CPV ${divisione}: ${label} — Tender AI DB`,
@@ -31,20 +31,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function DivisionePage({ params }: Props) {
   const { divisione } = await params
-  const label = divisioneLabel(divisione)
+  const [divisioni, tutte] = await Promise.all([getDivisioni(), getGareAperte()])
+  const label = divisioni.find(d => d.code === divisione)?.label
   if (!label) notFound()
 
-  const tutte = await getGareAperte()
   const lotti = tutte.filter(g => g.divisione === divisione)
   const gare = unaPerProcedura(lotti)
 
   const stazioni = countBy(gare, g => g.stazione).slice(0, 5)
   const codici = countBy(lotti, g => g.cpvCode).slice(0, 12)
+  const labelCodice = new Map(lotti.map(g => [g.cpvCode, g.cpvLabel]))
+  const cpvLabelOf = (code: string) => labelCodice.get(code) ?? null
   const regioni = countBy(gare, g => g.regione)
   const recenti = piuRecenti(gare, 20)
   const importoTot = lotti.reduce((s, g) => s + (g.importo ?? 0), 0)
-  const idx = DIVISIONI.findIndex(d => d.code === divisione)
-  const vicine = DIVISIONI.slice(Math.max(0, idx - 3), idx + 4).filter(d => d.code !== divisione)
+  const idx = divisioni.findIndex(d => d.code === divisione)
+  const vicine = divisioni.slice(Math.max(0, idx - 3), idx + 4).filter(d => d.code !== divisione)
   const oggi = new Date().toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })
 
   return (

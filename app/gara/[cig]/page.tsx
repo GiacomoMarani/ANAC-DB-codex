@@ -7,7 +7,7 @@ import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { SiteNav } from "@/components/site-nav"
 import {
-  getGara, getGareAperte, piuRecenti, unaPerProcedura, divisioneLabel, fmtEuro, fmtData, pvlUrl, type Gara,
+  getGara, getGareAperte, getDivisione, piuRecenti, unaPerProcedura, fmtEuro, fmtData, pvlUrl, type Gara,
 } from "@/lib/cpv-gare"
 
 export const revalidate = 21600 // 6h, come il sync ANAC PVL
@@ -126,7 +126,7 @@ export default async function GaraPage({ params }: Props) {
           <section className="space-y-3">
             <h2 className="text-xl font-bold">Gare simili aperte</h2>
             <p className="text-sm text-muted-foreground">
-              Stessa divisione CPV {g.divisione} ({divisioneLabel(g.divisione!)}), prima quelle nella stessa regione.
+              Stessa divisione CPV {g.divisione} ({(await getDivisione(g.divisione!))?.label}), prima quelle nella stessa regione.
             </p>
             <ListaGare gare={simili} conStazione />
           </section>
