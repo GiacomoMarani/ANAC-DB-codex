@@ -3,9 +3,10 @@
 // Project: ANAC-DB-codex — https://github.com/GiacomoMarani/ANAC-DB-codex
 // Watermark: GM-ANAC-7f3a9c2e-4b1d-4e8f-a5c3-2d9f0e1b6a4d
 import Link from "next/link"
-import { notFound } from "next/navigation"
+import { notFound, permanentRedirect } from "next/navigation"
 import type { Metadata } from "next"
 import { SiteNav } from "@/components/site-nav"
+import { JsonLd, breadcrumb, SITE_URL } from "@/components/json-ld"
 import {
   getGara, getGareAperte, getDivisione, piuRecenti, unaPerProcedura, fmtEuro, fmtData, pvlUrl, type Gara,
 } from "@/lib/cpv-gare"
@@ -33,13 +34,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${titolo.slice(0, 90)} — CIG ${g.cig} — Tender AI DB`,
     description: [g.stazione, g.provincia ?? g.regione, `importo ${fmtEuro(g.importo)}`, `CIG ${g.cig}`,
       g.dataScadenza ? `offerte entro il ${fmtData(g.dataScadenza)}` : null].filter(Boolean).join(" · "),
+    alternates: { canonical: `/gara/${g.cig}` },
   }
 }
 
 export default async function GaraPage({ params }: Props) {
   const { cig } = await params
   if (!cigValido(cig)) notFound()
-  const g = await getGara(cig.toUpperCase())
+  // Un solo URL per gara (SEO): /gara/be1c909df7 → /gara/BE1C909DF7
+  if (cig !== cig.toUpperCase()) permanentRedirect(`/gara/${cig.toUpperCase()}`)
+  const g = await getGara(cig)
   if (!g) notFound()
 
   // Altre procedure (non altri lotti della stessa gara), una riga per procedura
@@ -59,6 +63,34 @@ export default async function GaraPage({ params }: Props) {
   const scaduta = g.dataScadenza ? g.dataScadenza < new Date().toISOString().slice(0, 10) : false
   const fonte = pvlUrl(g.anacIdAvviso)
 
+  // schema.org Demand = annuncio pubblico di un'organizzazione che cerca beni o servizi: è il tipo
+  // più vicino a un bando di gara. La stazione appaltante è collegata con "seeks".
+  const garaUrl = `${SITE_URL}/gara/${g.cig}`
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Demand",
+        "@id": `${garaUrl}#gara`,
+        name: g.oggetto ?? g.cpvLabel ?? `Gara ${g.cig}`,
+        identifier: { "@type": "PropertyValue", propertyID: "CIG", value: g.cig },
+        url: garaUrl,
+        ...(fonte ? { sameAs: fonte } : {}),
+        ...(g.dataPubblicazione ? { availabilityStarts: g.dataPubblicazione } : {}),
+        ...(g.dataScadenza ? { availabilityEnds: g.dataScadenza } : {}),
+        ...(g.importo != null ? { priceSpecification: { "@type": "PriceSpecification", price: g.importo, priceCurrency: "EUR" } } : {}),
+        ...(g.provincia || g.regione ? { eligibleRegion: { "@type": "Place", name: [g.provincia, g.regione, "Italia"].filter(Boolean).join(", ") } } : {}),
+        ...(g.cpvCode || g.cpvLabel ? { itemOffered: { "@type": "Service", name: g.cpvLabel ?? g.cpvCode, ...(g.cpvCode ? { category: `CPV ${g.cpvCode}` } : {}) } } : {}),
+      },
+      ...(g.stazione ? [{ "@type": "Organization", name: g.stazione, seeks: { "@id": `${garaUrl}#gara` } }] : []),
+      breadcrumb([
+        ["Gare", "/gare"],
+        ...(g.divisione ? [[`CPV ${g.divisione}`, `/codici-cpv/${g.divisione}`] as [string, string]] : []),
+        [`CIG ${g.cig}`, `/gara/${g.cig}`],
+      ]),
+    ],
+  }
+
   const campi: [string, React.ReactNode][] = [
     ["CIG", <span key="c" className="font-mono">{g.cig}</span>],
     ["Stazione appaltante", g.stazione ?? "—"],
@@ -76,6 +108,7 @@ export default async function GaraPage({ params }: Props) {
   return (
     <div className="min-h-[100dvh] bg-background flex flex-col">
       <SiteNav variant="cpv" />
+      <JsonLd data={jsonLd} />
 
       <main className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 max-w-4xl flex-1 space-y-10">
         <nav className="text-xs text-muted-foreground">

@@ -6,6 +6,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { SiteNav } from "@/components/site-nav"
+import { JsonLd, breadcrumb, SITE_URL } from "@/components/json-ld"
 import {
   getDivisioni, getDivisione, getGareAperte, countBy, piuRecenti, unaPerProcedura, fmtEuro, fmtData,
 } from "@/lib/cpv-gare"
@@ -26,6 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `Bandi di gara CPV ${divisione}: ${label} — Tender AI DB`,
     description: `Gare d'appalto aperte con codici CPV ${divisione} (${label}): stazioni appaltanti più attive, codici più usati, regioni e ultime gare.`,
+    alternates: { canonical: `/codici-cpv/${divisione}` },
   }
 }
 
@@ -45,6 +47,29 @@ export default async function DivisionePage({ params }: Props) {
   const regioni = countBy(gare, g => g.regione)
   const recenti = piuRecenti(gare, 20)
   const importoTot = lotti.reduce((s, g) => s + (g.importo ?? 0), 0)
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        name: `Bandi di gara CPV ${divisione}: ${label}`,
+        url: `${SITE_URL}/codici-cpv/${divisione}`,
+        about: { "@type": "DefinedTerm", name: label, termCode: divisione, inDefinedTermSet: "CPV 2008 (Regolamento CE 213/2008)" },
+        mainEntity: {
+          "@type": "ItemList",
+          numberOfItems: gare.length,
+          itemListElement: recenti.map((g, i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            url: `${SITE_URL}/gara/${g.cig}`,
+            name: g.oggetto ?? g.cpvLabel ?? `Gara ${g.cig}`,
+          })),
+        },
+      },
+      breadcrumb([["Codici CPV", "/codici-cpv"], [`CPV ${divisione}`, `/codici-cpv/${divisione}`]]),
+    ],
+  }
   const idx = divisioni.findIndex(d => d.code === divisione)
   const vicine = divisioni.slice(Math.max(0, idx - 3), idx + 4).filter(d => d.code !== divisione)
   const oggi = new Date().toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })
@@ -52,6 +77,7 @@ export default async function DivisionePage({ params }: Props) {
   return (
     <div className="min-h-[100dvh] bg-background flex flex-col">
       <SiteNav variant="cpv" />
+      <JsonLd data={jsonLd} />
 
       <section className="border-b border-border">
         <div className="container mx-auto px-4 sm:px-6 py-10 sm:py-14 max-w-5xl space-y-4">

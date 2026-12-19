@@ -10,6 +10,7 @@ import { getDivisioni, getGareAperte, unaPerProcedura } from "@/lib/cpv-gare"
 export const revalidate = 21600 // 6h, come il sync ANAC PVL
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/codici-cpv" },
   title: "Codici CPV: le gare d'appalto per divisione — Tender AI DB",
   description:
     "Le 45 divisioni del CPV 2008 con le gare italiane aperte oggi per ciascuna, e la ricerca su tutti i 9.454 codici.",

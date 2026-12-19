@@ -5,12 +5,24 @@
 import { Suspense } from "react"
 import { GareListClient } from "./gare-list-client"
 import { SiteNav } from "@/components/site-nav"
+import { JsonLd, SITE_URL } from "@/components/json-ld"
 import { Skeleton } from "@/components/ui/skeleton"
 
 export const metadata = {
+  alternates: { canonical: "/gare" },
   title: "Gare d'appalto pubbliche — Tender AI DB",
   description:
     "Cerca e analizza bandi pubblici italiani da ANAC e TED Europa. Filtra per tipo, importo e scadenza. Analisi AI integrata.",
+}
+
+const WEBSITE_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "Tender AI DB",
+  url: SITE_URL,
+  inLanguage: "it-IT",
+  description:
+    "Motore di ricerca gratuito delle gare d'appalto pubbliche italiane ed europee: bandi aperti da ANAC, TED Europa e oltre 30 piattaforme regionali, con schede per CIG e navigazione per codice CPV.",
 }
 
 const SOURCES = [
@@ -24,6 +36,7 @@ export default function GarePage() {
   return (
     <div className="min-h-[100dvh] bg-background flex flex-col overflow-x-hidden">
       <SiteNav variant="gare" />
+      <JsonLd data={WEBSITE_JSON_LD} />
 
       <section className="relative border-b border-border overflow-hidden">
         <div

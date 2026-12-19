@@ -1,0 +1,30 @@
+# Tender AI DB
+
+> Motore di ricerca gratuito delle gare d'appalto pubbliche italiane ed europee. Aggrega in un'unica ricerca i bandi aperti di ANAC (Pubblicità Legale / BDNCP), TED Europa e oltre 30 piattaforme regionali italiane, più BOAMP (Francia), Contracts Finder (Regno Unito), Grants.gov (USA) e il portale EU Funding & Tenders. Dati pubblici aggiornati ogni 6 ore.
+
+Ogni gara italiana ha una scheda con CIG (Codice Identificativo Gara), oggetto, stazione appaltante, importo, scadenza per le offerte, codice CPV e link alla fonte ufficiale ANAC. Le gare sono navigabili anche per divisione del vocabolario CPV 2008.
+
+## Pagine principali
+
+- [Ricerca gare](https://tender-ai-db.vercel.app/gare): bandi aperti filtrabili per testo, CIG, fonte, tipo di contratto (lavori, servizi, forniture), importo, scadenza, data di pubblicazione e codice CPV
+- [Codici CPV](https://tender-ai-db.vercel.app/codici-cpv): vocabolario CPV 2008 (9.454 codici) con le gare aperte per ciascuna delle 45 divisioni
+- [Scheda gara per CIG](https://tender-ai-db.vercel.app/gara/BE1C909DF7): formato `/gara/{CIG}`, un CIG è un codice di 10 caratteri alfanumerici
+- [Profilazione aziendale](https://tender-ai-db.vercel.app/profilazione): dato una Partita IVA o un Codice Fiscale, storico delle gare aggiudicate, settori CPV e bandi aperti compatibili
+- [Analisi avanzata](https://tender-ai-db.vercel.app/ricerca-gare): analisi di un bando con AI
+
+## Esempi di divisioni CPV
+
+- [45 — Lavori di costruzione](https://tender-ai-db.vercel.app/codici-cpv/45)
+- [33 — Apparecchiature mediche e farmaceutici](https://tender-ai-db.vercel.app/codici-cpv/33)
+- [72 — Servizi informatici](https://tender-ai-db.vercel.app/codici-cpv/72)
+- [90 — Servizi fognari, di raccolta rifiuti, di pulizia e ambientali](https://tender-ai-db.vercel.app/codici-cpv/90)
+
+## Fonti dei dati
+
+- [ANAC — Pubblicità Legale](https://pubblicitalegale.anticorruzione.it) e [ANAC Open Data](https://dati.anticorruzione.it)
+- [TED — Tenders Electronic Daily](https://ted.europa.eu)
+
+## Optional
+
+- [Sitemap completa](https://tender-ai-db.vercel.app/sitemap.xml): tutte le divisioni CPV e le schede delle gare aperte
+- [Codice sorgente (AGPL-3.0)](https://github.com/GiacomoMarani/ANAC-DB-codex)

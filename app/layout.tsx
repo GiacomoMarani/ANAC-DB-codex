@@ -16,6 +16,8 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  // Rende assoluti gli URL di OpenGraph e canonical generati dalle pagine
+  metadataBase: new URL('https://tender-ai-db.vercel.app'),
   title: 'Tender AI DB — Gare d\'appalto pubbliche',
   description: 'Web app per la consultazione dei dati CIG (Codice Identificativo Gara) dall\'Autorita Nazionale Anticorruzione',
   generator: 'v0.app',
