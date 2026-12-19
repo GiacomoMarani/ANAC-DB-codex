@@ -138,23 +138,15 @@ export async function GET(request: NextRequest) {
 
   if (cpv) {
     const cleanCpv = cpv.trim()
-    const digits = cleanCpv.replace(/[^0-9]/g, "")
-    if (digits.startsWith("45")) {
-      query = query.or("oggetto_principale_contratto.eq.LAVORI,descrizione_cpv.ilike.%costruzion%,descrizione_cpv.ilike.%lavori%")
-    } else if (digits.startsWith("72") || digits.startsWith("48")) {
-      query = query.or("descrizione_cpv.ilike.%informatic%,descrizione_cpv.ilike.%software%,descrizione_cpv.ilike.%consulenza%")
-    } else if (digits.startsWith("90")) {
-      query = query.or("descrizione_cpv.ilike.%rifiut%,descrizione_cpv.ilike.%pulizia%,descrizione_cpv.ilike.%fognar%")
-    } else if (digits.startsWith("33")) {
-      query = query.or("descrizione_cpv.ilike.%medic%,descrizione_cpv.ilike.%farmaceutic%,descrizione_cpv.ilike.%sanitar%")
-    } else if (digits.startsWith("60")) {
-      query = query.or("descrizione_cpv.ilike.%trasport%")
-    } else if (digits.startsWith("15")) {
-      query = query.or("descrizione_cpv.ilike.%alimentar%")
-    } else if (digits.startsWith("71")) {
-      query = query.or("descrizione_cpv.ilike.%architett%,descrizione_cpv.ilike.%ingegner%")
+    const digits = cleanCpv.replace(/[^0-9]/g, "").slice(0, 8)
+    if (digits.length >= 2) {
+      // cpv_code è la colonna strutturata (trigger trg_cig_deriva_cpv_luogo): prefisso gerarchico,
+      // "45000000-7" → "45", "45230000" → "4523"
+      const prefix = digits.replace(/0+$/, "").padEnd(2, "0")
+      query = query.like("cpv_code", `${prefix}%`)
     } else {
-      const safeText = cleanCpv.replace(/[,()"'\\%]/g, "")
+      // Testo libero (es. "pulizia"): ricerca sulla descrizione CPV
+      const safeText = cleanCpv.replace(/[,()"'\\%*]/g, "")
       if (safeText) {
         query = query.ilike("descrizione_cpv", `%${safeText}%`)
       }

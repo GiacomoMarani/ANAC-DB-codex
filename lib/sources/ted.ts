@@ -124,11 +124,19 @@ function mapTedNotice(n: any): NormalizedTender {
   // deadline-date-lot/deadline = equivalenti legacy (schema pre-eForms), usati come fallback
   // Questi campi possono arrivare come array: ["2025-06-23+02:00"] → estrarre e pulire
   const dataPub = unwrapTedValue(n["publication-date"] ?? n["dispatch-date"])
-  const dataScadRaw = unwrapTedValue(
-    n["deadline-receipt-tender-date-lot"] ?? n["deadline-date-lot"] ?? n["deadline"]
-  )
-  // Rimuovi timezone offset (+02:00) per uniformità ISO
-  const dataScadenza = dataScadRaw?.replace(/\+\d{2}:\d{2}$/, "") ?? null
+  // Nei bandi multi-lotto ogni campo è un array di scadenze (anche sporche: "2099-12-12", lotti
+  // già chiusi). Prima si prendeva il primo valore, che spesso non era quello che aveva fatto
+  // matchare il filtro scadenza → la gara veniva poi scartata. Si mostra la prossima scadenza
+  // non ancora passata (escludendo segnaposto oltre 5 anni); se sono tutte passate, l'ultima.
+  const today = new Date().toISOString().slice(0, 10)
+  const farFuture = `${new Date().getFullYear() + 5}-12-31`
+  const deadlines = [n["deadline-receipt-tender-date-lot"], n["deadline-date-lot"], n["deadline"]]
+    .flatMap(v => (Array.isArray(v) ? v : v != null ? [v] : []))
+    .filter((v): v is string => typeof v === "string")
+    .map(v => v.replace(/\+\d{2}:\d{2}$/, ""))
+    .filter(v => /^\d{4}-\d{2}-\d{2}/.test(v) && v.slice(0, 10) <= farFuture)
+    .sort()
+  const dataScadenza = deadlines.find(d => d.slice(0, 10) >= today) ?? deadlines.at(-1) ?? null
 
   // Luogo di esecuzione (città) — presente per lotto o, in mancanza, a livello di procedura
   const provincia = unwrapTedValue(

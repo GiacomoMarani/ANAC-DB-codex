@@ -63,6 +63,16 @@ export async function POST(req: Request) {
 
     const matches: MatchResult[] = []
     const seenCigs = new Set<string>()
+    // La stessa gara può arrivare con CIG ANAC (cig) e con numero avviso TED (ita_tenders):
+    // seconda chiave di dedup su importo + giorno di scadenza
+    const seenGare = new Set<string>()
+    const isDuplicateGara = (importo: unknown, scadenza: string | null | undefined): boolean => {
+      if (importo == null || !scadenza) return false
+      const key = `${Number(importo).toFixed(2)}|${scadenza.slice(0, 10)}`
+      if (seenGare.has(key)) return true
+      seenGare.add(key)
+      return false
+    }
 
     // ── 1. Cerca su ita_tenders (matching preciso via codice_cpv) ──
     try {
@@ -107,6 +117,7 @@ export async function POST(req: Request) {
             const cigKey = row.cig || `ita:${row.id}`
             if (seenCigs.has(cigKey)) return
             seenCigs.add(cigKey)
+            if (isDuplicateGara(row.importo, row.data_scadenza)) return
 
             const matchedCpvs = cpvCodes.filter(
               (c) => row.codice_cpv && row.codice_cpv.includes(c)
@@ -169,7 +180,8 @@ export async function POST(req: Request) {
             .split(/\s+/)
             .filter((w: string) => w.length >= 4)
             .slice(0, 2)
-          return words.join(" ")
+          // "%" tra le parole: "Servizi di pulizia" deve matchare anche con parole intermedie
+          return words.join("%")
         })
         .filter((t: string) => t.length >= 4)
 
@@ -197,6 +209,7 @@ export async function POST(req: Request) {
 
             // Filtra solo gare attive
             if (!isActiveTender(row)) continue
+            if (isDuplicateGara(row.importo_lotto, row.data_scadenza_offerta)) continue
 
             // Score: base 50 per match testuale, 60 per match codice CPV
             const cpvCodeMatch = cpvNumericCodes.some(
