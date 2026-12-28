@@ -261,6 +261,7 @@ export type Database = {
           data_pubblicazione: string | null
           data_scadenza: string | null
           descrizione: string | null
+          fts: unknown
           id: number
           importo: number | null
           is_rettifica: boolean | null
@@ -282,6 +283,7 @@ export type Database = {
           data_pubblicazione?: string | null
           data_scadenza?: string | null
           descrizione?: string | null
+          fts?: never
           id: number
           importo?: number | null
           is_rettifica?: boolean | null
@@ -302,6 +304,7 @@ export type Database = {
           data_pubblicazione?: string | null
           data_scadenza?: string | null
           descrizione?: string | null
+          fts?: never
           id?: number
           importo?: number | null
           is_rettifica?: boolean | null
