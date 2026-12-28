@@ -390,15 +390,10 @@ export async function fetchItaFromDB(
     query = query.eq("sources", source)
   }
 
-  // Ricerca per parole: ita_tenders non ha una colonna tsvector "fts" (a differenza di intl_tenders),
-  // quindi textSearch falliva sempre e si ricadeva sull'API live, che ignora CPV/scadenza.
-  // Ogni parola deve comparire in almeno un campo (AND tra parole).
+  // Full-text search: colonna fts (italian) su oggetto, descrizione, stazione appaltante, CIG, CPV
+  // (migrazione 20261228000000_ita_tenders_fts). AND tra le parole.
   if (q?.trim()) {
-    const words = q.trim().replace(/[,()"'\\%*]/g, " ").split(/\s+/).filter(Boolean)
-    for (const word of words) {
-      const term = `%${word}%`
-      query = query.or(`oggetto.ilike.${term},stazione_appaltante.ilike.${term},cig.ilike.${term},codice_cpv.ilike.${term}`)
-    }
+    query = query.textSearch("fts", q.trim(), { type: "plain", config: "italian" })
   }
 
   // Importo range

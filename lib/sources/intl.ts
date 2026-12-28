@@ -148,9 +148,9 @@ export async function fetchIntlFromDB(
     query = query.eq("country", country.toUpperCase())
   }
 
-  // Full-text search (multilingual: simple tokenizer)
+  // Full-text search: config deve coincidere con quella della colonna fts (italian)
   if (q?.trim()) {
-    query = query.textSearch("fts", q.trim(), { type: "plain", config: "simple" })
+    query = query.textSearch("fts", q.trim(), { type: "plain", config: "italian" })
   }
 
   // Importo range
