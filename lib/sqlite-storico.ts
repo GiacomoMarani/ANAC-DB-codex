@@ -6,8 +6,7 @@
 /**
  * lib/sqlite-storico.ts — Query aggiudicatari storici dai DB SQLite locali
  *
- * Sostituisce lib/turso.ts.
- * Apre i 5 DB annuali (data/anac_YYYY.sqlite) e cerca per codice fiscale
+ * Apre i DB annuali 2019-2026 (data/anac_YYYY.sqlite) e cerca per codice fiscale
  * in parallelo su tutti gli anni, poi unisce i risultati ordinati per data.
  *
  * Usa better-sqlite3 (sincrono, veloce ~1ms per query su indice).
@@ -33,7 +32,7 @@ function getDatabase() {
   return Database
 }
 
-// ─── Types (stessa interfaccia di turso.ts per compatibilità) ──────────────
+// ─── Types ──────────────
 
 export interface AggiudicatarioStorico {
   cig: string
@@ -55,7 +54,7 @@ export interface AggiudicatarioStorico {
 
 // ─── Singleton DB pool ─────────────────────────────────────────────────────
 
-const YEARS = [2022, 2023, 2024, 2025, 2026]
+const YEARS = [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const _dbPool: Map<number, any> = new Map()
 
