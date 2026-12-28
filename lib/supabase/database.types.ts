@@ -397,6 +397,37 @@ export type Database = {
         }
         Relationships: []
       }
+      storico_vincite: {
+        Row: {
+          cod_fisc: string
+          cpv3: string
+          importo_totale: number | null
+          lotti: number
+          prima_data: string | null
+          stazione_appaltante: string
+          ultima_data: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cod_fisc: string
+          cpv3: string
+          importo_totale?: number | null
+          lotti: number
+          prima_data?: string | null
+          stazione_appaltante: string
+          ultima_data?: string | null
+        }
+        Update: {
+          cod_fisc?: string
+          cpv3?: string
+          importo_totale?: number | null
+          lotti?: number
+          prima_data?: string | null
+          stazione_appaltante?: string
+          ultima_data?: string | null
+        }
+        Relationships: []
+      }
       telemetry_pings: {
         Row: {
           hostname: string
