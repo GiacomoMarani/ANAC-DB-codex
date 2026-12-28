@@ -8,17 +8,21 @@ import { isActiveTender } from "@/lib/utils/tenderLogic"
 /**
  * POST /api/profiling/match
  *
- * Matching bandi — riceve una lista di descrizioni CPV e restituisce
- * i bandi attivi compatibili dalle tabelle `cig` e `ita_tenders`.
+ * Matching bandi — riceve i codici CPV del profilo (e, facoltativo, gli enti già vinti in `stazioni`)
+ * e restituisce i bandi attivi compatibili dalle tabelle `cig` e `ita_tenders`.
  *
- * La tabella `ita_tenders` ha un campo `codice_cpv` (codice numerico)
- * mentre la tabella `cig` ha solo `descrizione_cpv` (testo).
+ * Il confronto è per gruppo CPV (prefisso a 2-3 cifre) su `cig.cpv_code` e `ita_tenders.codice_cpv`.
+ * I bandi aperti degli enti già vinti, nello stesso gruppo CPV, passano davanti (score ≥ 90).
  */
 export async function POST(req: Request) {
   try {
     const body = await req.json()
     const { cpv_codes, provincia } = body
     const limit = Math.min(Math.max(parseInt(String(body.limit ?? 20), 10) || 20, 1), 100)
+    // Enti con cui l'impresa ha già vinto (profile.enti_vinti): i loro bandi aperti passano davanti
+    const stazioni: string[] = Array.isArray(body.stazioni)
+      ? body.stazioni.filter((s: unknown): s is string => typeof s === "string" && s.length > 0).slice(0, 100)
+      : []
 
     if (!cpv_codes || !Array.isArray(cpv_codes) || cpv_codes.length === 0) {
       return NextResponse.json(
@@ -59,6 +63,27 @@ export async function POST(req: Request) {
       score: number
       cpv_match: string[]
       stato: string | null
+      ente_vinto: boolean
+    }
+
+    // Gruppi CPV: il codice senza gli zeri finali, da 2 a 3 cifre (71000000 → "71", 71356000 → "713").
+    // Il confronto per gruppo evita di perdere bandi con un codice vicino ma non identico (71300000 vs 71330000).
+    const cpvPrefixes = (() => {
+      const raw = (cpv_codes as unknown[])
+        .map((c) => String(c).match(/^(\d{2,8})/)?.[1])
+        .filter((c): c is string => !!c)
+        .map((c) => {
+          const p = c.replace(/0+$/, "")
+          return p.length < 2 ? c.slice(0, 2) : p.slice(0, 3)
+        })
+      const uniq = [...new Set(raw)].sort((a, b) => a.length - b.length)
+      // "71" copre già "713": tieni solo i prefissi non coperti da uno più corto
+      return uniq.filter((p, i) => !uniq.slice(0, i).some((q) => p.startsWith(q)))
+    })()
+    const matchPrefixes = (codes: string | null | undefined): string[] => {
+      if (!codes) return []
+      const list = codes.split(/[,;\s]+/).map((c) => c.trim()).filter(Boolean)
+      return cpvPrefixes.filter((p) => list.some((c) => c.startsWith(p)))
     }
 
     const matches: MatchResult[] = []
@@ -74,17 +99,47 @@ export async function POST(req: Request) {
       return false
     }
 
-    // ── 1. Cerca su ita_tenders (matching preciso via codice_cpv) ──
-    try {
-      // Estrai solo i codici numerici CPV dalle descriptions
-      const cpvCodes = cpv_codes
-        .map((c: string) => {
-          const match = c.match(/^(\d{8})/)
-          return match ? match[1] : null
-        })
-        .filter(Boolean) as string[]
+    // ── 0. Bandi aperti degli enti con cui l'impresa ha già vinto, nello stesso gruppo CPV ──
+    if (stazioni.length > 0 && cpvPrefixes.length > 0) {
+      try {
+        const today = new Date().toISOString().split("T")[0]
+        const { data: sameSa } = await supabase
+          .from("cig")
+          .select("cig, oggetto_gara, importo_lotto, provincia, data_scadenza_offerta, descrizione_cpv, cpv_code, stato, denominazione_amministrazione_appaltante")
+          .in("denominazione_amministrazione_appaltante", stazioni)
+          .or(cpvPrefixes.map((p) => `cpv_code.like.${p}%`).join(","))
+          .gte("data_scadenza_offerta", today)
+          .order("data_scadenza_offerta", { ascending: true })
+          .limit(limit)
 
-      if (cpvCodes.length > 0) {
+        for (const row of sameSa ?? []) {
+          if (seenCigs.has(row.cig)) continue
+          if (!isActiveTender(row)) continue
+          seenCigs.add(row.cig)
+          if (isDuplicateGara(row.importo_lotto, row.data_scadenza_offerta)) continue
+          let score = 90
+          if (provincia && row.provincia && row.provincia.toUpperCase() === provincia.toUpperCase()) score += 10
+          matches.push({
+            cig: row.cig,
+            oggetto_gara: row.oggetto_gara || "Bando senza titolo",
+            importo: row.importo_lotto != null ? Number(row.importo_lotto) : null,
+            provincia: row.provincia,
+            data_scadenza: row.data_scadenza_offerta,
+            descrizione_cpv: row.descrizione_cpv,
+            score: Math.min(100, score),
+            cpv_match: ["ente già vinto", ...matchPrefixes(row.cpv_code)],
+            stato: row.stato,
+            ente_vinto: true,
+          })
+        }
+      } catch (err) {
+        console.warn("[match] enti vinti query error:", err)
+      }
+    }
+
+    // ── 1. Cerca su ita_tenders (matching per gruppo CPV via codice_cpv) ──
+    try {
+      if (cpvPrefixes.length > 0) {
         const now = new Date()
         const today = now.toISOString().split("T")[0]
         const ninetyDaysAgo = new Date(now)
@@ -95,7 +150,8 @@ export async function POST(req: Request) {
         const { data: itaData } = await supabase
           .from("ita_tenders")
           .select("id, oggetto, importo, provincia, data_scadenza, codice_cpv, cig, data_pubblicazione")
-          .or(cpvCodes.map(c => `codice_cpv.ilike.%${c}%`).join(","))
+          // codice_cpv è una lista ("71300000, 45111250-5"): il gruppo può essere il primo codice o uno successivo
+          .or(cpvPrefixes.flatMap(p => [`codice_cpv.like.${p}%`, `codice_cpv.like."%, ${p}%"`]).join(","))
           .gte("data_scadenza", fallbackFrom)  // esclude tutto ciò che è scaduto da più di 90 giorni
           .order("data_scadenza", { ascending: true, nullsFirst: false })
           .limit(limit * 3) // pool ampio per avere margine dopo il partizionamento
@@ -119,9 +175,7 @@ export async function POST(req: Request) {
             seenCigs.add(cigKey)
             if (isDuplicateGara(row.importo, row.data_scadenza)) return
 
-            const matchedCpvs = cpvCodes.filter(
-              (c) => row.codice_cpv && row.codice_cpv.includes(c)
-            )
+            const matchedCpvs = matchPrefixes(row.codice_cpv)
 
             let score = 60
             score += Math.min(matchedCpvs.length * 15, 30)
@@ -142,6 +196,7 @@ export async function POST(req: Request) {
               score: Math.max(0, Math.min(100, score)),
               cpv_match: matchedCpvs,
               stato: null,
+              ente_vinto: false,
             })
           }
 
@@ -161,14 +216,6 @@ export async function POST(req: Request) {
 
     // ── 2. Cerca su cig (matching testo + codice CPV) ──────────
     try {
-      // 2a. Estrai codici CPV numerici (8 cifre) per matching esatto
-      const cpvNumericCodes = cpv_codes
-        .map((c: string) => {
-          const match = c.match(/^(\d{8})/)
-          return match ? match[1] : null
-        })
-        .filter(Boolean) as string[]
-
       // 2b. Estrai parole descrittive per matching testuale
       const searchTerms = cpv_codes
         .slice(0, 5) // limita a 5 CPV per performance
@@ -185,10 +232,10 @@ export async function POST(req: Request) {
         })
         .filter((t: string) => t.length >= 4)
 
-      // Combina: codici CPV + termini testuali
+      // Combina: gruppi CPV (colonna cpv_code) + termini testuali sulla descrizione
       const orParts: string[] = []
-      for (const code of cpvNumericCodes) {
-        orParts.push(`descrizione_cpv.ilike.%${code}%`)
+      for (const p of cpvPrefixes) {
+        orParts.push(`cpv_code.like.${p}%`)
       }
       for (const term of searchTerms) {
         orParts.push(`descrizione_cpv.ilike.%${term}%`)
@@ -197,8 +244,9 @@ export async function POST(req: Request) {
       if (orParts.length > 0) {
         const { data: cigData } = await supabase
           .from("cig")
-          .select("cig, oggetto_gara, importo_lotto, provincia, data_scadenza_offerta, descrizione_cpv, stato")
+          .select("cig, oggetto_gara, importo_lotto, provincia, data_scadenza_offerta, descrizione_cpv, cpv_code, stato")
           .or(orParts.join(","))
+          .gte("data_scadenza_offerta", new Date().toISOString().split("T")[0])
           .order("data_pubblicazione", { ascending: false })
           .limit(limit)
 
@@ -211,19 +259,14 @@ export async function POST(req: Request) {
             if (!isActiveTender(row)) continue
             if (isDuplicateGara(row.importo_lotto, row.data_scadenza_offerta)) continue
 
-            // Score: base 50 per match testuale, 60 per match codice CPV
-            const cpvCodeMatch = cpvNumericCodes.some(
-              (c) => row.descrizione_cpv && row.descrizione_cpv.includes(c)
-            )
-            let score = cpvCodeMatch ? 60 : 50
+            // Score: base 50 per match testuale, 60 per match gruppo CPV
+            const matchedCpvCodes = matchPrefixes(row.cpv_code)
+            let score = matchedCpvCodes.length > 0 ? 60 : 50
 
             const matchedTerms = searchTerms.filter(
               (t: string) => row.descrizione_cpv && row.descrizione_cpv.toLowerCase().includes(t.toLowerCase())
             )
             // Bonus per match multipli
-            const matchedCpvCodes = cpvNumericCodes.filter(
-              (c) => row.descrizione_cpv && row.descrizione_cpv.includes(c)
-            )
             score += Math.min((matchedTerms.length + matchedCpvCodes.length) * 10, 30)
 
             if (provincia && row.provincia && row.provincia.toUpperCase() === provincia.toUpperCase()) {
@@ -240,6 +283,7 @@ export async function POST(req: Request) {
               score: Math.max(0, Math.min(100, score)),
               cpv_match: [...matchedCpvCodes, ...matchedTerms],
               stato: row.stato,
+              ente_vinto: false,
             })
           }
         }

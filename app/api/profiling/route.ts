@@ -225,6 +225,21 @@ export async function POST(req: Request) {
       return { records: [], total: 0 }
     })
 
+    // 6. Indice storico ANAC `storico_vincite` → enti con cui ha già vinto lotti ≥ 500.000 €
+    const entiVintiPromise = (async () => {
+      try {
+        const { data } = await supabase
+          .from("storico_vincite")
+          .select("stazione_appaltante, cpv3, lotti, ultima_data")
+          .eq("cod_fisc", lookupKey)
+          .order("lotti", { ascending: false })
+          .limit(200)
+        return (data ?? []) as ProfilingResponse["profile"]["enti_vinti"]
+      } catch {
+        return []
+      }
+    })()
+
     // 5. DB locale `partecipanti` → gare a cui l'azienda ha partecipato (anche senza vincere)
     const partecipantiPromise = (async () => {
       try {
@@ -239,18 +254,19 @@ export async function POST(req: Request) {
       }
     })()
 
-    const [viesResult, localData, scpResult, partecipantiData, tursoData] = await Promise.all([
+    const [viesResult, localData, scpResult, partecipantiData, storicoData, entiVinti] = await Promise.all([
       viesPromise,
       localPromise,
       scpPromise,
       partecipantiPromise,
       queryAggiudicatariByFiscalCode(lookupKey),
+      entiVintiPromise,
     ])
 
     const scpData = scpResult.records
 
-    if (tursoData.length > 0) {
-      console.log(`[profiling] SQLite storico: ${tursoData.length} records for ${lookupKey}`)
+    if (storicoData.length > 0) {
+      console.log(`[profiling] SQLite storico: ${storicoData.length} records for ${lookupKey}`)
     }
 
     // ── Map ANAC live data (relay) to local format if present ─────
@@ -281,8 +297,8 @@ export async function POST(req: Request) {
       console.warn("[profiling] TED lookup error:", tedErr)
     }
 
-    // ── Map Turso storico records to local format ─────
-    const tursoRecords = tursoData.map((r) => ({
+    // ── Map SQLite storico records to local format ─────
+    const storicoRecords = storicoData.map((r) => ({
       codice_fiscale: r.cod_fisc,
       denominazione: r.denominazione || "",
       cig: r.cig,
@@ -297,14 +313,14 @@ export async function POST(req: Request) {
       source: "sqlite_storico" as const,
     }))
 
-    // Merge local + ANAC live + Turso storico records
+    // Merge local + ANAC live + SQLite storico records
     const combinedLocalRecords = [
       ...localData.map((r) => ({
         ...r,
         source: "local" as const,
       })),
       ...anacLiveRecords,
-      ...tursoRecords,
+      ...storicoRecords,
     ]
 
     // Unifica e deduplica con algoritmo a 3 livelli (CIG esatto, ID notice, Fuzzy heuristic)
@@ -364,6 +380,7 @@ export async function POST(req: Request) {
       gare_partecipate: 0,
       tasso_successo: 0,
       gare_non_aggiudicate: 0,
+      enti_vinti: entiVinti,
     }
 
     // Se aggiudicatari ha la denominazione e VIES non ha il nome, usa quella

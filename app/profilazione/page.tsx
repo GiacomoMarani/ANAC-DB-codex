@@ -64,6 +64,22 @@ interface ContractType {
   percentage: number
 }
 
+interface EnteVinto {
+  stazione_appaltante: string
+  cpv3: string
+  lotti: number
+  ultima_data: string | null
+}
+
+/** CPV del profilo + gruppi CPV ed enti già vinti (storico ANAC): input di /api/profiling/match */
+function matchInput(p: CompanyProfile) {
+  const enti = p.enti_vinti ?? []
+  return {
+    cpv_codes: [...p.cpv_codes.map((c) => c.code), ...enti.map((e) => e.cpv3).filter(Boolean)],
+    stazioni: [...new Set(enti.map((e) => e.stazione_appaltante).filter(Boolean))],
+  }
+}
+
 interface CompanyProfile {
   partita_iva: string
   ragione_sociale: string | null
@@ -82,6 +98,7 @@ interface CompanyProfile {
   cpv_divisions: CpvDivision[]
   province: ProvinceEntry[]
   tipi_contratto: ContractType[]
+  enti_vinti?: EnteVinto[]
 }
 
 interface TenderMatch {
@@ -688,14 +705,15 @@ export default function ProfilazionePage() {
       }
 
       // Auto-fetch matching tenders if we have CPV codes
-      if (data.profile.cpv_codes.length > 0) {
+      const input = matchInput(data.profile)
+      if (input.cpv_codes.length > 0) {
         setMatchesLoading(true)
         try {
           const matchRes = await fetch("/api/profiling/match", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              cpv_codes: data.profile.cpv_codes.map((c: CpvEntry) => c.code),
+              ...input,
               provincia: data.profile.province[0]?.name,
               limit: 20,
             }),
@@ -738,13 +756,14 @@ export default function ProfilazionePage() {
         const data = await res.json()
         setProfile(data.profile)
         if (data.recent_tenders) setHistoricalTenders(data.recent_tenders)
-        if (data.profile.cpv_codes.length > 0) {
+        const input = matchInput(data.profile)
+        if (input.cpv_codes.length > 0) {
           setMatchesLoading(true)
           try {
             const matchRes = await fetch("/api/profiling/match", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ cpv_codes: data.profile.cpv_codes.map((c: CpvEntry) => c.code) }),
+              body: JSON.stringify(input),
             })
             if (matchRes.ok) {
               const matchData = await matchRes.json()

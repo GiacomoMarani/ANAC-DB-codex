@@ -53,7 +53,17 @@ export interface ProfilingResponse {
     gare_partecipate: number;
     tasso_successo: number;          // percentuale: gare_vinte / gare_partecipate * 100
     gare_non_aggiudicate: number;
+
+    // Enti con cui l'impresa ha già vinto lotti da 500.000 € in su (tabella storico_vincite, ANAC 2019-oggi)
+    enti_vinti: EnteVinto[];
   };
+}
+
+export interface EnteVinto {
+  stazione_appaltante: string;
+  cpv3: string;
+  lotti: number;
+  ultima_data: string | null;
 }
 
 /**
