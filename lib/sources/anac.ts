@@ -13,8 +13,8 @@
  * 
  * Soluzioni implementate:
  * 1. buildAnacPayload() — costruisce il body per POST /api/v1/chart/data
- *    → usato dal proxy client-side (/api/anac-proxy) quando il browser
- *      passa le sue credenziali ANAC al backend
+ *    (il proxy server /api/anac-proxy è stato rimosso: i dati live ANAC
+ *    arrivano solo dal relay nel browser, vedi components/AnacConnectButton)
  * 2. fetchANAC() — tenta la connessione server-to-server; fallisce sul
  *    WAF di produzione ma funziona in ambienti senza F5 (dev locale →
  *    dati.anticorruzione.it se il WAF non è attivo sul tuo IP)
@@ -254,12 +254,11 @@ export async function fetchANAC(params: AnacFetchParams): Promise<SourceResult> 
   const session = await getAnacSession()
   if (!session) {
     // Il WAF blocca le connessioni server-to-server.
-    // I dati ANAC sono accessibili via proxy client-side (/api/anac-proxy).
     return {
       items:  [],
       total:  0,
       source: "anac",
-      error:  "ANAC: sessione server-to-server bloccata dal WAF. Usa /api/anac-proxy con le credenziali browser.",
+      error:  "ANAC: sessione server-to-server bloccata dal WAF.",
     }
   }
 
