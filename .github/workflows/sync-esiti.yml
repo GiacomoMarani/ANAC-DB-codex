@@ -1,0 +1,43 @@
+name: "Esiti ANAC (monthly)"
+
+on:
+  schedule:
+    # ANAC pubblica i file nei primi giorni del mese: si prova ogni giorno dal 2 al 12, alle 07:00 UTC.
+    # Se il mese è già caricato lo script termina subito.
+    - cron: "0 7 2-12 * *"
+  workflow_dispatch:
+    inputs:
+      mese:
+        description: "Mese da ricaricare, es. 20261201 (vuoto = mesi mancanti)"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: sync-esiti
+
+jobs:
+  sync:
+    name: "Esiti delle gare e storico vincite"
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      MESE: ${{ github.event.inputs.mese }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Aggiorna esiti e storico vincite
+        run: |
+          if [ -n "$MESE" ]; then
+            node scripts/sync-esiti.mjs --mese "$MESE"
+          else
+            node scripts/sync-esiti.mjs
+          fi

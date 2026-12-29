@@ -397,6 +397,102 @@ export type Database = {
         }
         Relationships: []
       }
+      esiti_caricamenti: {
+        Row: {
+          caricato_il: string
+          esiti: number
+          mese: string
+          vincite: number
+        }
+        ComputedFields: never
+        Insert: {
+          caricato_il?: string
+          esiti: number
+          mese: string
+          vincite: number
+        }
+        Update: {
+          caricato_il?: string
+          esiti?: number
+          mese?: string
+          vincite?: number
+        }
+        Relationships: []
+      }
+      esiti_lotti: {
+        Row: {
+          centrale_key: string | null
+          cig: string
+          data: string
+          divisione: string
+          ente_key: string
+          importo_aggiudicazione: number | null
+          importo_lotto: number
+          minor_prezzo: boolean | null
+          offerte: number
+          oggetto: string | null
+          ribasso: number
+          vincitori: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          centrale_key?: string | null
+          cig: string
+          data: string
+          divisione: string
+          ente_key: string
+          importo_aggiudicazione?: number | null
+          importo_lotto: number
+          minor_prezzo?: boolean | null
+          offerte: number
+          oggetto?: string | null
+          ribasso: number
+          vincitori?: string | null
+        }
+        Update: {
+          centrale_key?: string | null
+          cig?: string
+          data?: string
+          divisione?: string
+          ente_key?: string
+          importo_aggiudicazione?: number | null
+          importo_lotto?: number
+          minor_prezzo?: boolean | null
+          offerte?: number
+          oggetto?: string | null
+          ribasso?: number
+          vincitori?: string | null
+        }
+        Relationships: []
+      }
+      vincite_lotti: {
+        Row: {
+          cig: string
+          cod_fisc: string
+          cpv3: string
+          data: string | null
+          importo: number
+          stazione_appaltante: string
+        }
+        ComputedFields: never
+        Insert: {
+          cig: string
+          cod_fisc: string
+          cpv3: string
+          data?: string | null
+          importo: number
+          stazione_appaltante: string
+        }
+        Update: {
+          cig?: string
+          cod_fisc?: string
+          cpv3?: string
+          data?: string | null
+          importo?: number
+          stazione_appaltante?: string
+        }
+        Relationships: []
+      }
       storico_vincite: {
         Row: {
           cod_fisc: string

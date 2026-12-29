@@ -6,10 +6,12 @@ import Link from "next/link"
 import { notFound, permanentRedirect } from "next/navigation"
 import type { Metadata } from "next"
 import { SiteNav } from "@/components/site-nav"
+import { EsitiEnteSection } from "@/components/esiti-ente"
 import { JsonLd, breadcrumb, SITE_URL } from "@/components/json-ld"
 import {
   getGara, getGareAperte, getDivisione, piuRecenti, unaPerProcedura, fmtEuro, fmtData, pvlUrl, type Gara,
 } from "@/lib/cpv-gare"
+import { getEsitiEnte } from "@/lib/esiti"
 
 export const revalidate = 21600 // 6h, come il sync ANAC PVL
 
@@ -60,6 +62,7 @@ export default async function GaraPage({ params }: Props) {
         .sort((a, b) => Number(b.regione === g.regione) - Number(a.regione === g.regione))
         .slice(0, 6)
     : []
+  const esiti = g.stazione && g.divisione ? await getEsitiEnte(g.stazione, g.divisione) : null
   const scaduta = g.dataScadenza ? g.dataScadenza < new Date().toISOString().slice(0, 10) : false
   const fonte = pvlUrl(g.anacIdAvviso)
 
@@ -142,6 +145,8 @@ export default async function GaraPage({ params }: Props) {
             </div>
           ))}
         </dl>
+
+        {esiti && <EsitiEnteSection dati={esiti} divisione={g.divisione!} />}
 
         {g.stazione && (
           <section className="space-y-3">

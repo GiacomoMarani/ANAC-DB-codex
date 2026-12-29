@@ -2,7 +2,7 @@
 -- Solo lotti da 500.000 € in su (importo del lotto, altrimenti di aggiudicazione).
 -- Lo storico completo resta negli SQLite locali (data/anac_YYYY.sqlite); questa tabella serve
 -- alla profilazione in produzione e all'abbinamento con i bandi aperti per ente già vinto.
--- Caricata da scripts/load-storico-vincite.cjs.
+-- Aggiornata da scripts/sync-esiti.mjs (vedi 20261228020000_esiti_lotti.sql).
 create table if not exists public.storico_vincite (
   cod_fisc text not null,
   stazione_appaltante text not null,
