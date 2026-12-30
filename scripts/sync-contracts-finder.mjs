@@ -123,16 +123,9 @@ async function healthCheck() {
 
 // ── Fetch page ────────────────────────────────────────────────────────────────
 
-async function fetchPage(publishedFrom, publishedTo, page, retries = 5) {
-  const params = new URLSearchParams({
-    publishedFrom: `${publishedFrom}T00:00:00`,
-    publishedTo:   `${publishedTo}T23:59:59`,
-    size:          String(PAGE_SIZE),
-    page:          String(page),
-  });
-
+async function fetchPage(url, page, retries = 5) {
   for (let attempt = 1; attempt <= retries; attempt++) {
-    const r = await fetch(`${CF_BASE}?${params}`, {
+    const r = await fetch(url, {
       headers: { Accept: "application/json" },
       signal: AbortSignal.timeout(20_000),
     });
@@ -175,7 +168,7 @@ async function main() {
   // Health check
   console.log("🏥 Health check Contracts Finder...");
   const alive = await healthCheck();
-  if (!alive) { process.exitCode = 0; return; }
+  if (!alive) { process.exitCode = 1; return; }
 
   // Range date
   const toDate   = new Date();
@@ -186,6 +179,13 @@ async function main() {
   console.log(`  📅 Dal ${publishedFrom} al ${publishedTo}\n`);
 
   // Fetch & upsert pagina per pagina
+  // L'API ignora il numero di pagina: la pagina successiva e' in links.next (cursore)
+  let url = `${CF_BASE}?${new URLSearchParams({
+    publishedFrom: `${publishedFrom}T00:00:00`,
+    publishedTo:   `${publishedTo}T23:59:59`,
+    size:          String(PAGE_SIZE),
+  })}`;
+  const seen = new Set();
   let page = 1;
   let totalFetched = 0;
   let totalUpserted = 0;
@@ -198,7 +198,7 @@ async function main() {
   while (true) {
     let data;
     try {
-      data = await fetchPage(publishedFrom, publishedTo, page);
+      data = await fetchPage(url, page);
     } catch (e) {
       console.error(`  ❌ Errore pagina ${page}: ${e.message}`);
       totalErrors++;
@@ -208,7 +208,11 @@ async function main() {
     const releases = data.releases ?? [];
     if (releases.length === 0) break;
 
-    const records = releases.map(mapOcdsRelease);
+    // Lo stesso bando puo' comparire piu' volte: si tiene la versione piu' recente (un id doppio fa fallire l'upsert)
+    const records = releases
+      .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
+      .filter(r => !seen.has(r.ocid) && seen.add(r.ocid))
+      .map(mapOcdsRelease);
     totalFetched += records.length;
 
     // Filtra: solo bandi con titolo e scadenza futura (o senza scadenza)
@@ -236,7 +240,8 @@ async function main() {
 
     process.stdout.write(`\r  📥 Pagina ${page} — ${totalFetched} fetch, ${totalUpserted} salvati   `);
 
-    if (releases.length < PAGE_SIZE) break;
+    url = data.links?.next;
+    if (!url) break;
     page++;
     // Pausa piu' lunga: sotto il secondo il sito risponde 429 dopo ~35 pagine
     await jitter(1500, 2500);
@@ -264,7 +269,10 @@ async function main() {
   console.log(`  📥 Bandi scaricati:    ${totalFetched}`);
   if (totalSkipped > 0) console.log(`  ⏭️  Scartati:           ${totalSkipped}`);
   if (!IS_DRY_RUN) console.log(`  💾 Salvati su DB:      ${totalUpserted}`);
-  if (totalErrors > 0) console.log(`  ❌ Errori:             ${totalErrors}`);
+  if (totalErrors > 0) {
+    console.log(`  ❌ Errori:             ${totalErrors}`);
+    process.exitCode = 1;
+  }
   console.log(`  ⏱️  Tempo:              ${elapsed}s`);
   console.log("═".repeat(70));
 }

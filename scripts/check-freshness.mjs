@@ -28,7 +28,8 @@ const CHECKS = [
   { name: "ANAC PVL",              table: "cig",          column: "data_pubblicazione", maxDays: 4 },
   { name: "ITA",                   table: "ita_tenders",  column: "scraped_at",         maxDays: 2 },
   { name: "BOAMP",                 table: "intl_tenders", column: "synced_at", source: "boamp",                 maxDays: 2 },
-  { name: "Contracts Finder",      table: "intl_tenders", column: "synced_at", source: "contracts-finder",      maxDays: 2 },
+  // Contracts Finder: nelle festivita' UK non esce nulla per giorni; se l'API da' errore fallisce il sync
+  { name: "Contracts Finder",      table: "intl_tenders", column: "synced_at", source: "contracts-finder",      maxDays: 5 },
   { name: "Grants.gov",            table: "intl_tenders", column: "synced_at", source: "grants.gov",            maxDays: 2 },
   { name: "EU Funding Portal",     table: "intl_tenders", column: "synced_at", source: "ec.europa.eu",          maxDays: 2 },
   { name: "RSS lazioeuropa",       table: "intl_tenders", column: "synced_at", source: "lazioeuropa.it",        maxDays: 2 },
