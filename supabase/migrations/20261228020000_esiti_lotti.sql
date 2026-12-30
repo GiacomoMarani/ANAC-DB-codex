@@ -1,5 +1,5 @@
 -- Esiti delle gare (ANAC open data, CC BY-SA 4.0) e storico vincite aggiornabile mese per mese.
--- Caricamento iniziale: scripts/load-esiti-storico.mjs. Aggiornamento: scripts/sync-esiti.mjs (Action "Esiti ANAC").
+-- Caricamento iniziale: scripts/load-esiti-storico.mjs. Aggiornamento: scripts/sync-esiti.mjs (operazione pianificata di Windows, il 15 del mese: scripts/sync-esiti.cmd).
 
 -- Un lotto aggiudicato, da 40.000 € in su, affidamenti diretti esclusi, con ribasso e numero di offerte
 create table if not exists public.esiti_lotti (
