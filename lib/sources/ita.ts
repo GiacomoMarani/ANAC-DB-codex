@@ -19,6 +19,7 @@
  */
 
 import type { NormalizedTender, SourceKey, SourceResult } from "./types"
+import { totalFromRangeError } from "@/lib/supabase/range"
 
 const ITA_BASE = "https://www.get-cato.com/api/tenders"
 
@@ -442,6 +443,10 @@ export async function fetchItaFromDB(
     .range(from, to)
 
   const { data, count, error } = await query
+
+  // Pagina oltre l'ultima: totale vero e nessuna gara, senza ricadere sull'API live
+  const totalOltreFine = totalFromRangeError(error)
+  if (totalOltreFine !== null) return { items: [], total: totalOltreFine, source: defaultSource }
 
   if (error) {
     // Table might not exist yet

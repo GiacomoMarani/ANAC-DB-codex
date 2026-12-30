@@ -18,6 +18,7 @@
  */
 
 import type { NormalizedTender, SourceKey, SourceResult } from "./types"
+import { totalFromRangeError } from "@/lib/supabase/range"
 
 const IMPORTO_RANGES: Record<string, { gte?: number; lte?: number }> = {
   "< €40.000":    { lte: 40_000 },
@@ -193,6 +194,10 @@ export async function fetchIntlFromDB(
     .range(from, to)
 
   const { data, count, error } = await query
+
+  // Pagina oltre l'ultima: totale vero e nessuna gara
+  const totalOltreFine = totalFromRangeError(error)
+  if (totalOltreFine !== null) return { items: [], total: totalOltreFine, source: sourceKeyOverride ?? "intl" }
 
   if (error) {
     console.warn("[fetchIntlFromDB] Query error:", error.message)

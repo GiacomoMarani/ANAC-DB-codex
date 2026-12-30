@@ -3,6 +3,7 @@
 // Project: ANAC-DB-codex — https://github.com/GiacomoMarani/ANAC-DB-codex
 // Watermark: GM-ANAC-7f3a9c2e-4b1d-4e8f-a5c3-2d9f0e1b6a4d
 import { createClient } from "@/lib/supabase/server"
+import { totalFromRangeError } from "@/lib/supabase/range"
 import { NextRequest, NextResponse } from "next/server"
 
 function parseAmount(value: string): number | null {
@@ -201,9 +202,11 @@ export async function GET(request: NextRequest) {
 
   const { data, count, error } = await query
 
-  // Pagina oltre l'ultima: PostgREST risponde PGRST103 → pagina vuota, non un 500
-  if (error?.code === "PGRST103") {
-    return NextResponse.json({ data: [], count: count || 0, totalPages: Math.ceil((count || 0) / pageSize), pageImporto: 0 })
+  // Pagina oltre l'ultima → pagina vuota (non un 500) ma col totale vero: la UI somma questo
+  // count a quello delle altre fonti anche quando le gare ANAC sono finite.
+  const total = totalFromRangeError(error)
+  if (total !== null) {
+    return NextResponse.json({ data: [], count: total, totalPages: Math.ceil(total / pageSize), pageImporto: 0 })
   }
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
