@@ -12,6 +12,8 @@ import { queryAggiudicatariByFiscalCode } from "@/lib/sqlite-storico"
 import { getVincite } from "@/lib/vincite"
 import type { ProfilingResponse } from "@/lib/utils/piva"
 
+const MAX_CANDIDATI = 10
+
 /**
  * POST /api/profiling
  *
@@ -81,37 +83,11 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Impossibile connettersi al database" }, { status: 503 })
       }
 
-      // Normalizza: rimuovi punteggiatura, uppercase, splitta parole
-      const normalized = ragioneSociale.trim()
-        .toUpperCase()
-        .replace(/[.\-,'"]/g, " ")  // punteggiatura → spazi
-        .replace(/\s+/g, " ")        // spazi multipli → singolo
-        .trim()
-      const words = normalized.split(" ").filter((w: string) => w.length >= 2)
-
-      // Cerca in parallelo: DB locale (aggiudicatari + partecipanti) + SCP/MIT live
+      // Cerca in parallelo: imprese note (aggiudicatari + esiti ANAC, già ordinate per rilevanza) + SCP/MIT live
       const localSearchPromise = (async () => {
-        // Search aggiudicatari
-        let query1 = supabase
-          .from("aggiudicatari")
-          .select("codice_fiscale, denominazione")
-          .not("codice_fiscale", "is", null)
-        for (const word of words.slice(0, 3)) {
-          query1 = query1.ilike("denominazione", `%${word}%`)
-        }
-        const { data: fromAgg } = await query1.limit(10)
-
-        // Search partecipanti
-        let query2 = supabase
-          .from("partecipanti")
-          .select("codice_fiscale, denominazione")
-          .not("codice_fiscale", "is", null)
-        for (const word of words.slice(0, 3)) {
-          query2 = query2.ilike("denominazione", `%${word}%`)
-        }
-        const { data: fromPart } = await query2.limit(10)
-
-        return [...(fromAgg || []), ...(fromPart || [])]
+        const { data, error } = await supabase.rpc("cerca_imprese", { q: ragioneSociale.trim(), n: MAX_CANDIDATI })
+        if (error) console.warn("[profiling] cerca_imprese error:", error.message)
+        return (data ?? []).map((r) => ({ codice_fiscale: r.cod_fisc, denominazione: r.denominazione }))
       })()
 
       const scpNamePromise = searchScpMitByName(ragioneSociale.trim()).catch((err) => {
@@ -128,7 +104,13 @@ export async function POST(req: Request) {
           cfMap.set(r.codice_fiscale, r.denominazione ?? r.codice_fiscale)
         }
       }
+      // SCP/MIT cerca a testo libero: tieni solo i nomi in cui ogni parola cercata inizia una parola
+      const normNome = (s: string) => ` ${s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim()}`
+      const paroleCercate = normNome(ragioneSociale).trim().split(" ").filter(Boolean)
       for (const c of scpNameResult.candidates) {
+        if (cfMap.size >= MAX_CANDIDATI) break
+        const nome = normNome(c.denominazione)
+        if (!paroleCercate.length || !paroleCercate.every((p) => nome.includes(` ${p}`))) continue
         if (!cfMap.has(c.partita_iva)) {
           cfMap.set(c.partita_iva, c.denominazione)
         }

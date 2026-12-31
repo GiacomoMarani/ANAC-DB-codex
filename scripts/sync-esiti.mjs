@@ -149,4 +149,7 @@ if (out) {
     if (fine.error) throw new Error(fine.error.message)
     console.log(`${mese}: ${r.lotti.length} esiti, ${r.vincite.length} vincite`)
   }
+  // Nomi delle imprese per la ricerca per nome della profilazione (20261231010000_imprese_nomi.sql)
+  const nomi = await sb.rpc("refresh_imprese_nomi")
+  if (nomi.error) throw new Error("refresh_imprese_nomi: " + nomi.error.message)
 }
