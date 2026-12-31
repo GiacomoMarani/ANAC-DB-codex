@@ -582,6 +582,17 @@ export type Database = {
           },
         ]
       }
+      imprese_nomi: {
+        Row: {
+          cod_fisc: string | null
+          denominazione: string | null
+          lotti: number | null
+          nome_norm: string | null
+          nucleo: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       aggiorna_storico_vincite: {
@@ -589,10 +600,18 @@ export type Database = {
         Returns: undefined
       }
       cerca_imprese: {
-        Args: { q: string; n?: number }
-        Returns: { cod_fisc: string; denominazione: string; lotti: number }[]
+        Args: { n?: number; q: string }
+        Returns: {
+          cod_fisc: string
+          denominazione: string
+          lotti: number
+        }[]
       }
       norm_txt: { Args: { t: string }; Returns: string }
+      refresh_imprese_nomi: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
