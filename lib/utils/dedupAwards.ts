@@ -36,11 +36,11 @@ export interface UnifiedAward extends BaseAward {
   source: "local" | "scp_mit" | "ted" | "anac_live" | "sqlite_storico" | "merged"
 }
 
-/** Verifica se una stringa è un CIG standard valido (10 caratteri alfanumerici contenente sia numeri che lettere) */
+/** Verifica se una stringa è un CIG standard valido (10 caratteri alfanumerici; i più vecchi sono di sole cifre) */
 export function isValidCig(cig: string | null | undefined): boolean {
   if (!cig) return false
   const clean = cig.trim().toUpperCase()
-  return /^[0-9A-Z]{10}$/.test(clean) && /\d/.test(clean) && /[A-Z]/.test(clean)
+  return /^[0-9A-Z]{10}$/.test(clean) && /\d/.test(clean) && !/^0+$/.test(clean)
 }
 
 /** Estrae le parole significative (>= 4 caratteri) da un titolo per il confronto */
@@ -191,6 +191,9 @@ export function deduplicateAwards(sources: {
 
     if (incomingTokens.size > 0 && incomingAmount > 0) {
       for (const existing of deduped) {
+        // Due CIG diversi sono due lotti diversi, anche con titolo e importo simili
+        if (validCig && isValidCig(existing.cig)) continue
+
         const existYear = extractYear(existing.data_aggiudicazione)
         const existAmount = Number(existing.importo_aggiudicazione) || 0
 

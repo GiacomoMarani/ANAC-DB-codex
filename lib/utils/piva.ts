@@ -32,6 +32,9 @@ export interface ProfilingResponse {
     gare_vinte: number;
     importo_totale: number;
     importo_medio: number;
+    // Quota di importo_totale in lotti con più vincitori (raggruppamenti, accordi quadro), contati per intero
+    importo_condiviso: number;
+    lotti_condivisi: number;
     prima_gara: string | null;
     ultima_gara: string | null;
     
@@ -51,7 +54,7 @@ export interface ProfilingResponse {
 
     // Partecipazioni (bidding history)
     gare_partecipate: number;
-    tasso_successo: number;          // percentuale: gare_vinte / gare_partecipate * 100
+    tasso_successo: number | null;   // gare_vinte / gare_partecipate * 100; null se mancano i dati sulle partecipazioni
     gare_non_aggiudicate: number;
 
     // Enti con cui l'impresa ha già vinto lotti da 500.000 € in su (tabella storico_vincite, ANAC 2019-oggi)

@@ -88,10 +88,12 @@ interface CompanyProfile {
   totale_gare: number
   gare_vinte: number
   gare_partecipate: number
-  tasso_successo: number
+  tasso_successo: number | null
   gare_non_aggiudicate: number
   importo_totale: number
   importo_medio: number
+  importo_condiviso: number
+  lotti_condivisi: number
   prima_gara: string | null
   ultima_gara: string | null
   cpv_codes: CpvEntry[]
@@ -162,10 +164,11 @@ function formatDate(d: string | null): string {
 // ─── Sub-components ─────────────────────────────────────────────────────────
 
 function StatCard({
-  label, value, icon, accent = "primary",
+  label, value, nota, icon, accent = "primary",
 }: {
   label: string
   value: string | number
+  nota?: string
   icon: ReactNode
   accent?: "primary" | "emerald" | "amber" | "rose"
 }) {
@@ -185,6 +188,7 @@ function StatCard({
         </span>
       </div>
       <p className="text-2xl font-bold tabular-nums text-foreground">{value}</p>
+      {nota && <p className="mt-1 text-[11px] text-muted-foreground">{nota}</p>}
     </div>
   )
 }
@@ -1045,7 +1049,7 @@ export default function ProfilazionePage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div className={`grid grid-cols-2 gap-3 ${profile.tasso_successo == null ? "sm:grid-cols-4" : "sm:grid-cols-5"}`}>
                   <StatCard
                     label="Gare totali"
                     value={profile.totale_gare.toLocaleString("it-IT")}
@@ -1058,15 +1062,20 @@ export default function ProfilazionePage() {
                     icon={<TrendingUp className="h-4 w-4" />}
                     accent="emerald"
                   />
+                  {profile.tasso_successo != null && (
+                    <StatCard
+                      label="Tasso successo"
+                      value={`${profile.tasso_successo}%`}
+                      icon={<Target className="h-4 w-4" />}
+                      accent="primary"
+                    />
+                  )}
                   <StatCard
-                    label="Tasso successo"
-                    value={`${profile.tasso_successo ?? 0}%`}
-                    icon={<Target className="h-4 w-4" />}
-                    accent="primary"
-                  />
-                  <StatCard
-                    label="Volume totale"
+                    label="Valore lotti vinti"
                     value={formatCurrency(profile.importo_totale)}
+                    nota={profile.lotti_condivisi > 0
+                      ? `di cui ${formatCurrency(profile.importo_condiviso)} in ${profile.lotti_condivisi.toLocaleString("it-IT")} lotti con più vincitori`
+                      : undefined}
                     icon={<BarChart3 className="h-4 w-4" />}
                     accent="amber"
                   />
@@ -1077,6 +1086,12 @@ export default function ProfilazionePage() {
                     accent="rose"
                   />
                 </div>
+
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Dati ANAC, MIT e TED. I lotti da 500.000 € in su partono dal 2019 e si aggiornano ogni mese; quelli più piccoli
+                  sono parziali. Gli importi sono dell&apos;intero lotto, anche se
+                  vinto con altri (raggruppamenti, accordi quadro); dove manca l&apos;importo aggiudicato si usa la base di gara.
+                </p>
 
                 {(profile.prima_gara || profile.ultima_gara) && (
                   <div className="flex flex-wrap gap-x-6 gap-y-1 mt-4 pt-4 border-t text-xs text-muted-foreground">
