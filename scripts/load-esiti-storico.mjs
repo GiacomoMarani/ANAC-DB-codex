@@ -40,7 +40,7 @@ for (const f of anni) {
       if (!vincitori.has(r.cig)) vincitori.set(r.cig, new Map())
       vincitori.get(r.cig).set(r.cod_fisc, r.denominazione)
     }
-    if (r.imp >= SOGLIA_VINCITE) vincite.set(r.cod_fisc + r.cig, { cig: r.cig, cod_fisc: r.cod_fisc, stazione_appaltante: r.sa, cpv3: r.cpv3, importo: r.imp, data: r.d })
+    if (r.imp >= SOGLIA_VINCITE) vincite.set(r.cod_fisc + r.cig, { cig: r.cig, cod_fisc: r.cod_fisc, stazione_appaltante: r.sa, cpv3: r.cpv3, importo: r.imp, data: r.d <= oggi ? r.d : null })
   }
   a.close()
 }

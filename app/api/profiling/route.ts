@@ -9,6 +9,7 @@ import { lookupScpMit, searchScpMitByName, type ScpAggiudicazione } from "@/lib/
 import { lookupTedAwards, type TedAward } from "@/lib/services/tedAwards"
 import { deduplicateAwards, type UnifiedAward } from "@/lib/utils/dedupAwards"
 import { queryAggiudicatariByFiscalCode } from "@/lib/sqlite-storico"
+import { getVincite } from "@/lib/vincite"
 import type { ProfilingResponse } from "@/lib/utils/piva"
 
 /**
@@ -254,13 +255,17 @@ export async function POST(req: Request) {
       }
     })()
 
-    const [viesResult, localData, scpResult, partecipantiData, storicoData, entiVinti] = await Promise.all([
+    const [viesResult, localData, scpResult, partecipantiData, storicoData, entiVinti, vincite] = await Promise.all([
       viesPromise,
       localPromise,
       scpPromise,
       partecipantiPromise,
       queryAggiudicatariByFiscalCode(lookupKey),
       entiVintiPromise,
+      getVincite(lookupKey).catch((err) => {
+        console.warn("[profiling] Vincite ANAC error:", err)
+        return []
+      }),
     ])
 
     const scpData = scpResult.records
@@ -314,6 +319,7 @@ export async function POST(req: Request) {
     }))
 
     // Merge local + ANAC live + SQLite storico records
+    const oggi = new Date().toISOString().slice(0, 10)
     const combinedLocalRecords = [
       ...localData.map((r) => ({
         ...r,
@@ -321,7 +327,9 @@ export async function POST(req: Request) {
       })),
       ...anacLiveRecords,
       ...storicoRecords,
-    ]
+      ...vincite,
+      // ANAC contiene date impossibili (es. 2999-12-31): meglio nessuna data
+    ].map((r) => ({ ...r, data_aggiudicazione: r.data_aggiudicazione && r.data_aggiudicazione.slice(0, 10) <= oggi ? r.data_aggiudicazione : null }))
 
     // Unifica e deduplica con algoritmo a 3 livelli (CIG esatto, ID notice, Fuzzy heuristic)
     const { deduped: aggiudicatariData, stats: dedupStats } = deduplicateAwards({
@@ -371,6 +379,8 @@ export async function POST(req: Request) {
       gare_vinte: 0,
       importo_totale: 0,
       importo_medio: 0,
+      importo_condiviso: 0,
+      lotti_condivisi: 0,
       prima_gara: null,
       ultima_gara: null,
       cpv_codes: [],
@@ -378,7 +388,7 @@ export async function POST(req: Request) {
       province: [],
       tipi_contratto: [],
       gare_partecipate: 0,
-      tasso_successo: 0,
+      tasso_successo: null,
       gare_non_aggiudicate: 0,
       enti_vinti: entiVinti,
     }
@@ -395,10 +405,15 @@ export async function POST(req: Request) {
       const tipiMap = new Map<string, number>()
       const dates: number[] = []
       let importoTotale = 0
+      const cigCondivisi = new Set(vincite.filter((v) => v.condiviso).map((v) => v.cig))
 
       for (const row of aggiudicatariData) {
         const importo = Number(row.importo_aggiudicazione) || 0
         importoTotale += importo
+        if (cigCondivisi.has(row.cig)) {
+          profile.importo_condiviso += importo
+          profile.lotti_condivisi += 1
+        }
 
         if (row.data_aggiudicazione) {
           const d = new Date(row.data_aggiudicazione)
@@ -505,12 +520,15 @@ export async function POST(req: Request) {
       const gareVinte = profile.gare_vinte
       profile.gare_partecipate = garePartecipate
       profile.gare_non_aggiudicate = Math.max(0, garePartecipate - gareVinte)
-      profile.tasso_successo = garePartecipate > 0
+      // Senza gare perse note il tasso sarebbe sempre 100%
+      profile.tasso_successo = partecipantiData.length > 0
         ? Math.round((gareVinte / garePartecipate) * 100)
-        : 0
+        : null
 
       // ── Lista gare aggiudicate (per la UI espandibile) ──────────
-      const recentTenders = aggiudicatariData.slice(0, 30).map((row: UnifiedAward) => ({
+      const recentTenders = [...aggiudicatariData]
+        .sort((a, b) => (b.data_aggiudicazione ?? "").localeCompare(a.data_aggiudicazione ?? ""))
+        .slice(0, 30).map((row: UnifiedAward) => ({
         cig: row.cig || "N/D",
         oggetto_gara: row.oggetto_gara || "Gara senza titolo",
         importo: Number(row.importo_aggiudicazione) || null,
