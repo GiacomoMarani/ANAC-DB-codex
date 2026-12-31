@@ -379,6 +379,11 @@ export async function POST(req: Request) {
     if (!profile.ragione_sociale && hasRealData) {
       profile.ragione_sociale = aggiudicatariData.find((a) => a.denominazione)?.denominazione ?? null
     }
+    // Le vincite dagli esiti ANAC non hanno il nome: usa quello della ricerca per nome (imprese_nomi)
+    if (!profile.ragione_sociale) {
+      const { data } = await supabase.from("imprese_nomi").select("denominazione").eq("cod_fisc", lookupKey).maybeSingle()
+      profile.ragione_sociale = data?.denominazione ?? null
+    }
 
     // ── PATH A: Dati reali da aggiudicatari (locale o SCP/MIT) ──────
     if (hasRealData) {
