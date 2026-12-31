@@ -551,16 +551,6 @@ export type Database = {
       }
     }
     Views: {
-      imprese_nomi: {
-        Row: {
-          cod_fisc: string | null
-          denominazione: string | null
-          lotti: number | null
-          nome_norm: string | null
-          nucleo: string | null
-        }
-        Relationships: []
-      }
       cig_gare: {
         Row: {
           anac_id_avviso: string | null
