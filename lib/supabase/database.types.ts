@@ -588,6 +588,10 @@ export type Database = {
         Args: { imprese: string[] }
         Returns: undefined
       }
+      cerca_imprese: {
+        Args: { q: string; n?: number }
+        Returns: { cod_fisc: string; denominazione: string; lotti: number }[]
+      }
       norm_txt: { Args: { t: string }; Returns: string }
     }
     Enums: {
